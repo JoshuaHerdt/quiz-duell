@@ -22,6 +22,6 @@ npm test    # Spielregeln, Bewertung, Fragenkatalog
 
 Reines HTML, CSS und JavaScript ohne Build. Die Geräte sind direkt per WebRTC verbunden. Das Spiel läuft im Browser des Hosts, der öffentliche [PeerJS](https://peerjs.com)-Server vermittelt nur die Verbindung. Schließt der Host die Seite, pausiert das Spiel, bis er zurückkommt.
 
-Studio, Logo, Intro, Buzzer, Pokal und die Nahaufnahmen sind in Blender gebaut und gerendert. Verwendet werden außerdem [PeerJS](https://github.com/peers/peerjs), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) und [flag-icons](https://github.com/lipis/flag-icons) (alle MIT) sowie die Schriften Big Shoulders Display und Figtree (SIL Open Font License).
+Studio, Logo, Intro, Buzzer und die Nahaufnahmen sind in Blender gebaut. Der Pokal ist in Autodesk Fusion konstruiert und in Blender gerendert. Verwendet werden außerdem [PeerJS](https://github.com/peers/peerjs), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) und [flag-icons](https://github.com/lipis/flag-icons) (alle MIT) sowie die Schriften Big Shoulders Display und Figtree (SIL Open Font License).
 
 Inspiriert von Quizshows auf YouTube und Twitch, ohne Verbindung zu deren Machern.
