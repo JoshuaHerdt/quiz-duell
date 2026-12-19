@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Quiz Duell</title>
+  <meta name="description" content="Das Online-Quiz für 1 bis 6 Leute: Raum öffnen, Code teilen, buzzern, Punkte klauen.">
+  <meta name="theme-color" content="#08090d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quiz Duell">
+  <meta property="og:title" content="Quiz Duell">
+  <meta property="og:description" content="Raum öffnen, Code teilen, buzzern, Punkte klauen.">
+  <meta property="og:image" content="https://joshuaherdt.github.io/quiz-duell/assets/teilen.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="preload" href="assets/fonts/shoulders.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+  <div class="studio" aria-hidden="true"><i></i><i></i></div>
+
+  <!-- Startseite -->
+  <main id="home" class="screen">
+    <header class="hero">
+      <h1><img class="logo" src="assets/logo.webp" alt="Quiz Duell" width="1300" height="1080"></h1>
+      <div id="resume" class="resume" hidden><p></p><button class="btn small" type="button">Weiterspielen</button></div>
+      <label class="field"><span>Dein Name</span><input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="z. B. Toni"></label>
+      <button id="heroBuzz" class="buzzer" type="button" aria-label="Buzzer ausprobieren"><img class="up" src="assets/buzzer-up.webp" alt="" width="720" height="640"><img class="down" src="assets/buzzer-down.webp" alt="" width="720" height="640"></button>
+    </header>
+    <section class="door ember" id="createDoor">
+      <h2>Spiel erstellen</h2>
+      <fieldset class="sizes"><legend>Wie viele spielen mit?</legend><div id="sizes"></div></fieldset>
+      <button id="create" class="btn big" type="button">Raum öffnen</button>
+    </section>
+    <form class="door ice" id="joinDoor">
+      <h2>Spiel beitreten</h2>
+      <label class="field"><span>Raumcode</span><input id="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label>
+      <button id="join" class="btn big ice" type="submit">Beitreten</button>
+    </form>
+    <button class="link" type="button" data-open="rules">So wird gespielt</button>
+  </main>
+
+  <!-- Warteraum -->
+  <main id="lobby" class="screen" hidden>
+    <div class="ticket">
+      <p>Raumcode</p>
+      <output id="lobbyCode" class="code">····</output>
+      <div id="qr" class="qr" aria-hidden="true"></div>
+      <p id="lobbyNet" class="net"></p>
+      <button id="share" class="btn alt" type="button">Link teilen</button>
+    </div>
+    <div class="crew">
+      <h2 id="crewTitle">Wer ist dabei?</h2>
+      <ul id="slots" class="slots"></ul>
+      <button id="start" class="btn big" type="button" hidden>Los geht’s</button>
+      <p id="waitHost" class="wait" hidden>Gleich geht’s los. Der Host startet das Spiel.</p>
+      <div class="row"><button class="link" type="button" data-open="rules">So wird gespielt</button><button class="link" type="button" data-leave>Raum verlassen</button></div>
+    </div>
+  </main>
+
+  <!-- Spiel -->
+  <main id="game" class="screen" hidden>
+    <header class="bar">
+      <div class="where">
+        <p id="boardTag" class="tag"></p>
+        <p id="roomTag" class="tag quiet"></p>
+      </div>
+      <div class="tools">
+        <button id="mute" class="tool" type="button" aria-pressed="false">Ton an</button>
+        <button id="hostToggle" class="tool host" type="button" aria-expanded="false" aria-controls="hostMenu" hidden>Host-Menü</button>
+      </div>
+      <img class="barLogo" src="assets/logo.webp" alt="Quiz Duell" width="1300" height="1080">
+      <p id="turn" class="turn" aria-live="polite"></p>
+    </header>
+
+    <div class="dim" aria-hidden="true"></div>
+    <div class="stage">
+      <div id="board" class="board"></div>
+
+      <section id="card" class="card" hidden aria-live="polite">
+        <header><span id="cardCat"></span><span id="cardValue"></span></header>
+        <div class="cardBody">
+          <h2 id="cardQ"></h2>
+          <p id="cardBig" class="bigText" hidden></p>
+          <img id="cardImg" class="flag" alt="Gesuchte Flagge" hidden>
+          <ul id="tries" class="tries"></ul>
+
+          <form id="answerForm" class="answer" hidden>
+            <input id="answer" type="text" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" placeholder="Deine Antwort" aria-label="Deine Antwort">
+            <button class="btn" type="submit">Abgeben</button>
+            <button id="pass" class="btn ghost" type="button">Weiß ich nicht</button>
+          </form>
+          <p id="thinking" class="thinking" hidden></p>
+          <div id="buzzZone" class="buzzZone" hidden>
+            <p id="buzzText"></p>
+            <button id="buzz" class="buzzer" type="button" aria-label="Buzzern"><img class="up" src="assets/buzzer-up.webp" alt="" width="720" height="640"><img class="down" src="assets/buzzer-down.webp" alt="" width="720" height="640"></button>
+          </div>
+          <div id="reveal" class="reveal" hidden>
+            <p class="label">Richtig ist</p>
+            <p id="solution" class="solution"></p>
+            <p id="note" class="note"></p>
+            <button id="next" class="btn" type="button" hidden>Weiter</button>
+          </div>
+        </div>
+        <div class="clock"><i id="clockBar"></i><b id="clockNum"></b></div>
+      </section>
+
+      <div id="slam" class="slam" hidden><p id="slamTop"></p><p id="slamSub"></p></div>
+    </div>
+
+    <ul id="players" class="players"></ul>
+  </main>
+
+  <!-- Siegerehrung -->
+  <main id="final" class="screen" hidden>
+    <div id="cup" class="cup" role="img" aria-label="Pokal"></div>
+    <p class="label">Gewonnen hat</p>
+    <h1 id="winner"></h1>
+    <ol id="ranking" class="ranking"></ol>
+    <ul id="awards" class="awards"></ul>
+    <div class="row"><button id="again" class="btn big" type="button" hidden>Revanche</button><button class="btn alt big" type="button" data-leave>Zur Startseite</button></div>
+    <p id="waitAgain" class="wait" hidden>Der Host kann eine Revanche starten. Bleib einfach hier.</p>
+  </main>
+
+  <!-- Host-Menü -->
+  <aside id="hostMenu" class="hostMenu" aria-label="Host-Menü" inert>
+    <header><h2>Host-Menü</h2><button id="hostClose" class="tool" type="button">Schließen</button></header>
+    <section>
+      <h3>Punkte anpassen</h3>
+      <div class="steps" id="steps" role="radiogroup" aria-label="Schrittweite"></div>
+      <ul id="hostPlayers"></ul>
+    </section>
+    <section id="hostLast" hidden>
+      <h3 id="hostLastTitle">Bewertung ändern</h3>
+      <ul id="hostTries"></ul>
+    </section>
+    <section class="hostActions">
+      <h3>Ablauf</h3>
+      <button id="hostSkip" class="btn alt" type="button">Überspringen</button>
+      <button id="hostEnd" class="btn alt" type="button">Board beenden</button>
+      <button id="hostLobby" class="btn ghost" type="button">Spiel abbrechen</button>
+    </section>
+  </aside>
+
+  <dialog id="rules">
+    <h2>So wird gespielt</h2>
+    <ol>
+      <li>Wer dran ist, sucht sich ein Feld aus und tippt die Antwort ein. Zeit: 30 Sekunden.</li>
+      <li>Richtig: Die Punkte gehören dir. Falsch: Dir wird die Hälfte abgezogen.</li>
+      <li>„Weiß ich nicht“ kostet nichts, gibt die Frage aber frei.</li>
+      <li>Danach haben alle anderen 7 Sekunden zum Buzzern. Wer zuerst drückt, antwortet innerhalb von 20 Sekunden.</li>
+      <li>Wer buzzert, muss liefern: Falsch oder keine Antwort kostet die Hälfte.</li>
+      <li>Auf dem zweiten Board zählt alles doppelt.</li>
+    </ol>
+    <p>Tippfehler sind okay. Läuft die Zeit ab, zählt, was im Feld steht. Wenn die automatische Bewertung danebenliegt, ändert der Host sie im Host-Menü.</p>
+    <button class="btn" type="button" data-close>Verstanden</button>
+  </dialog>
+
+  <div id="opener" class="opener" aria-hidden="true" hidden><video src="assets/intro.mp4" muted playsinline preload="auto" width="900" height="900"></video></div>
+  <div id="offline" class="offline" hidden><p>Verbindung weg. Ich verbinde dich neu …</p></div>
+  <div id="toast" class="toast" role="status"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

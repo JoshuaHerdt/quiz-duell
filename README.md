@@ -1,0 +1,27 @@
+# Quiz Duell
+
+Online-Quiz für 1 bis 6 Leute im Browser. Raum öffnen, Code oder QR teilen, jeder spielt am eigenen Gerät.
+
+- Zwei Boards mit je 6 Kategorien (100, 200, 300, 500 Punkte), Board 2 zählt doppelt
+- Antworten werden eingetippt und automatisch bewertet, Tippfehler sind erlaubt
+- Falsch kostet 50 %, danach haben die anderen 7 Sekunden zum Buzzern
+- Der Host spielt mit und kann im Host-Menü Punkte und Bewertungen ändern
+
+## Eigene Fragen
+
+Alle Fragen stehen in [`js/questions.js`](js/questions.js), das Format ist dort oben erklärt. Es braucht mindestens 12 Kategorien mit je 4 Fragen.
+
+## Lokal starten
+
+```bash
+npm start   # http://localhost:8123
+npm test    # Spielregeln, Bewertung, Fragenkatalog
+```
+
+## Technik
+
+Reines HTML, CSS und JavaScript ohne Build. Die Geräte sind direkt per WebRTC verbunden. Das Spiel läuft im Browser des Hosts, der öffentliche [PeerJS](https://peerjs.com)-Server vermittelt nur die Verbindung. Schließt der Host die Seite, pausiert das Spiel, bis er zurückkommt.
+
+Studio, Logo, Intro, Buzzer, Pokal und die Nahaufnahmen sind in Blender gebaut und gerendert. Verwendet werden außerdem [PeerJS](https://github.com/peers/peerjs), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) und [flag-icons](https://github.com/lipis/flag-icons) (alle MIT) sowie die Schriften Big Shoulders Display und Figtree (SIL Open Font License).
+
+Inspiriert von Quizshows auf YouTube und Twitch, ohne Verbindung zu deren Machern.

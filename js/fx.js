@@ -1,0 +1,133 @@
+// Klang, Konfetti und kleine Bewegungen. Alles im Browser erzeugt, keine Dateien.
+
+export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+let ctx = null;
+let master = null;
+let muted = false;
+try { muted = localStorage.getItem('kd-mute') === '1'; } catch { /* privat */ }
+
+export const isMuted = () => muted;
+export function setMuted(m) {
+  muted = m;
+  try { localStorage.setItem('kd-mute', m ? '1' : '0'); } catch { /* privat */ }
+}
+
+// iOS erlaubt Ton erst nach der ersten Berührung.
+export function unlock() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.35;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+
+function tone(freq, at, len, { type = 'triangle', vol = 0.5, to = 0 } = {}) {
+  const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + len + 0.02);
+}
+
+const SOUNDS = {
+  pick: () => { tone(220, 0, 0.22, { type: 'sine', to: 880 }); tone(1320, 0.16, 0.12, { vol: 0.2 }); },
+  tick: () => tone(1100, 0, 0.05, { type: 'square', vol: 0.12 }),
+  open: () => [523, 659, 784].forEach((f, i) => tone(f, i * 0.07, 0.12, { type: 'square', vol: 0.18 })),
+  buzz: () => { tone(155, 0, 0.4, { type: 'sawtooth', vol: 0.5 }); tone(160, 0, 0.4, { type: 'square', vol: 0.25 }); },
+  right: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.3, { vol: 0.4 })),
+  wrong: () => { tone(311, 0, 0.25, { type: 'sawtooth', vol: 0.25, to: 280 }); tone(233, 0.22, 0.5, { type: 'sawtooth', vol: 0.28, to: 130 }); },
+  deal: () => { for (let i = 0; i < 10; i++) tone(500 + i * 70, i * 0.07, 0.05, { type: 'sine', vol: 0.16 }); },
+  slam: () => { tone(95, 0, 0.5, { type: 'sine', vol: 0.9, to: 38 }); tone(1800, 0, 0.06, { type: 'square', vol: 0.08 }); },
+  impact: () => { tone(70, 0, 1.1, { type: 'sine', vol: 1, to: 28 }); tone(140, 0, 0.5, { type: 'sawtooth', vol: 0.35, to: 40 }); [1400, 2100, 2800].forEach((f, i) => tone(f, i * 0.05, 0.5, { type: 'sine', vol: 0.09, to: f / 2 })); },
+  join: () => { tone(660, 0, 0.1, { vol: 0.3 }); tone(990, 0.09, 0.16, { vol: 0.3 }); },
+  win: () => [[523, 0], [523, 0.14], [523, 0.28], [698, 0.42], [880, 0.7], [784, 0.95], [1047, 1.15]].forEach(([f, t]) => { tone(f, t, 0.36, { type: 'square', vol: 0.2 }); tone(f / 2, t, 0.36, { vol: 0.3 }); }),
+};
+
+export function play(name) {
+  if (muted || !ctx || ctx.state !== 'running') return;
+  SOUNDS[name]?.();
+}
+
+export const buzzPhone = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* egal */ } };
+
+// ---- Konfetti
+
+const canvas = document.getElementById('fx');
+const g = canvas.getContext('2d');
+let bits = [];
+let raf = 0;
+
+function frame() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = innerWidth, h = innerHeight;
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  bits = bits.filter((b) => b.y < h + 30 && b.life-- > 0);
+  for (const b of bits) {
+    b.vy += 0.22; b.vx *= 0.985; b.vy *= 0.985;
+    b.x += b.vx; b.y += b.vy; b.r += b.vr;
+    g.save();
+    g.translate(b.x, b.y);
+    g.rotate(b.r);
+    g.scale(1, Math.cos(b.r * 2.3));
+    g.fillStyle = b.c;
+    if (b.bolt) {
+      g.beginPath();
+      g.moveTo(2, -9); g.lineTo(-5, 2); g.lineTo(-1, 2); g.lineTo(-2, 9); g.lineTo(5, -2); g.lineTo(1, -2);
+      g.fill();
+    } else g.fillRect(-b.s / 2, -b.s / 3, b.s, b.s / 1.6);
+    g.restore();
+  }
+  raf = bits.length ? requestAnimationFrame(frame) : 0;
+  if (!raf) g.clearRect(0, 0, w, h);
+}
+
+export function confetti(x, y, count = 90, colors = ['#ff6a2b', '#22b4ff', '#f4f5fa', '#a06cf5']) {
+  if (calm.matches) return;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 11;
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 7, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, s: 7 + Math.random() * 8, c: colors[i % colors.length], bolt: i % 4 === 0, life: 240 });
+  }
+  if (!raf) raf = requestAnimationFrame(frame);
+}
+
+export function animate(el, frames, opts) {
+  if (!el || calm.matches || !el.animate) return null;
+  return el.animate(frames, { easing: 'cubic-bezier(.2,.9,.25,1.15)', fill: 'backwards', ...opts });
+}
+
+export function countTo(el, to) {
+  const from = Number(el.dataset.v ?? to);
+  el.dataset.v = to;
+  const fmt = (n) => Math.round(n).toLocaleString('de-DE').replace('-', '−');
+  cancelAnimationFrame(el.raf);
+  if (from === to || calm.matches) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / 700), e = 1 - (1 - k) ** 3;
+    el.textContent = fmt(from + (to - from) * e);
+    if (k < 1) el.raf = requestAnimationFrame(step);
+  };
+  el.raf = requestAnimationFrame(step);
+}
+
+export function floater(el, delta) {
+  const r = el.getBoundingClientRect(), f = document.createElement('div');
+  f.className = `floater ${delta > 0 ? 'plus' : 'minus'}`;
+  f.textContent = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
+  f.style.left = `${r.left + r.width / 2}px`;
+  f.style.top = `${r.top}px`;
+  document.body.append(f);
+  setTimeout(() => f.remove(), 1700);
+}
