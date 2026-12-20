@@ -64,6 +64,71 @@ export function play(name) {
   ctx.resume().then(() => { if (performance.now() - asked < 400) SOUNDS[name]?.(); }).catch(() => {});
 }
 
+// ---- Einzelne Töne und Melodien
+
+const awake = () => !muted && ctx && ctx.state === 'running';
+const WAVE = { sine: 0.55, square: 0.16, sawtooth: 0.2 };
+
+export function ping(hz, len, type = 'sine') {
+  if (!awake()) return;
+  const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.value = hz;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(WAVE[type], t + 0.03);
+  g.gain.setValueAtTime(WAVE[type], t + len - 0.08);
+  g.gain.linearRampToValueAtTime(0, t + len);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + len + 0.02);
+}
+
+export function drone(hz, type = 'sine') {
+  if (!awake()) return { set() {}, stop() {} };
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.value = hz;
+  g.gain.setValueAtTime(0, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(WAVE[type], ctx.currentTime + 0.03);
+  o.connect(g).connect(master);
+  o.start();
+  return {
+    set: (f) => o.frequency.setTargetAtTime(f, ctx.currentTime, 0.015),
+    stop: () => { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); o.stop(ctx.currentTime + 0.25); },
+  };
+}
+
+// „C4:1 D#4:.5 R:1“ = Note:Schläge. Gibt eine Funktion zum Abbrechen zurück.
+const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+export function melody(text, bpm) {
+  if (!awake()) return () => {};
+  const bus = ctx.createGain(), beat = 60 / bpm;
+  bus.gain.value = 0.9;
+  bus.connect(master);
+  let at = ctx.currentTime + 0.05;
+  for (const part of String(text).split(' ')) {
+    const [, n, sharp, oct, beats] = part.match(/^([A-GR])(#?)(\d?):([\d.]+)$/) || [];
+    if (!n) continue;
+    const len = Number(beats) * beat;
+    if (n !== 'R') {
+      const f = 440 * 2 ** ((STEPS[n] + (sharp ? 1 : 0) - 9) / 12 + Number(oct) - 4);
+      for (const [k, vol] of [[1, 0.5], [2, 0.16], [3, 0.06]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.value = f * k;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + Math.max(0.16, len * 1.15));
+        o.connect(g).connect(bus);
+        o.start(at);
+        o.stop(at + len * 1.2 + 0.1);
+      }
+    }
+    at += len;
+  }
+  return () => { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(() => bus.disconnect(), 300); };
+}
+
 export const buzzPhone = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* egal */ } };
 
 // ---- Konfetti
@@ -130,6 +195,7 @@ export function countTo(el, to) {
 
 export function floater(el, delta) {
   const r = el.getBoundingClientRect(), f = document.createElement('div');
+  if (!r.width) return;
   f.className = `floater ${delta > 0 ? 'plus' : 'minus'}`;
   f.textContent = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
   f.style.left = `${r.left + r.width / 2}px`;

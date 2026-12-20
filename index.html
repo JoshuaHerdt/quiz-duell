@@ -31,6 +31,7 @@
     <section class="door ember" id="createDoor">
       <h2>Spiel erstellen</h2>
       <fieldset class="sizes"><legend>Wie viele spielen mit?</legend><div id="sizes"></div></fieldset>
+      <button id="poolHome" class="btn alt poolBtn" type="button"><span aria-hidden="true">🗂️</span><span>Fragen-Pool</span></button>
       <button id="create" class="btn big" type="button">Raum öffnen</button>
     </section>
     <form class="door ice" id="joinDoor">
@@ -53,7 +54,9 @@
     <div class="crew">
       <h2 id="crewTitle">Wer ist dabei?</h2>
       <ul id="slots" class="slots"></ul>
+      <p id="wishes" class="wishes" hidden></p>
       <button id="start" class="btn big" type="button" hidden>Los geht’s</button>
+      <button id="poolLobby" class="btn alt poolBtn" type="button" hidden><span aria-hidden="true">🗂️</span><span>Fragen-Pool</span></button>
       <p id="waitHost" class="wait" hidden>Gleich geht’s los. Der Host startet das Spiel.</p>
       <div class="row"><button class="link" type="button" data-open="rules">So wird gespielt</button><button class="link" type="button" data-leave>Raum verlassen</button></div>
     </div>
@@ -85,6 +88,10 @@
           <h2 id="cardQ"></h2>
           <p id="cardBig" class="bigText" hidden></p>
           <img id="cardImg" class="flag" alt="Gesuchte Flagge" hidden>
+          <button id="tune" class="btn alt" type="button" hidden>▶ Nochmal hören</button>
+          <div id="feld" class="feld" hidden></div>
+          <button id="abgeben" class="btn" type="button" hidden>Abgeben</button>
+          <p id="fertig" class="fertig" hidden></p>
           <ul id="tries" class="tries"></ul>
 
           <form id="answerForm" class="answer" hidden>
@@ -119,7 +126,7 @@
     <h1 id="winner"></h1>
     <ol id="ranking" class="ranking"></ol>
     <ul id="awards" class="awards"></ul>
-    <div class="row"><button id="again" class="btn big" type="button" hidden>Revanche</button><button class="btn alt big" type="button" data-leave>Zur Startseite</button></div>
+    <div class="row"><button id="again" class="btn big" type="button" hidden>Revanche</button><button id="poolFinal" class="btn alt big poolBtn" type="button" hidden><span aria-hidden="true">🗂️</span><span>Fragen-Pool</span></button><button class="btn alt big" type="button" data-leave>Zur Startseite</button></div>
     <p id="waitAgain" class="wait" hidden>Der Host kann eine Revanche starten. Bleib einfach hier.</p>
   </main>
 
@@ -150,10 +157,27 @@
       <li>Richtig: Die Punkte gehören dir. Falsch oder keine Antwort: Dir wird die Hälfte abgezogen.</li>
       <li>Danach haben alle anderen 7 Sekunden zum Buzzern. Wer zuerst drückt, antwortet innerhalb von 20 Sekunden.</li>
       <li>Klauen zählt halb: Richtig bringt die Hälfte der Punkte, falsch oder keine Antwort kostet die Hälfte.</li>
+      <li>Lila Kategorien spielen alle gleichzeitig, jedes Feld zählt 300: Wer am nächsten dran ist, bekommt die Punkte. Wer am weitesten weg ist oder nichts abgibt, verliert die Hälfte. Bei allen anderen passiert nichts.</li>
       <li>Auf dem zweiten Board zählt alles doppelt.</li>
     </ol>
     <p>Tippfehler sind okay. Läuft die Zeit ab, zählt, was im Feld steht. Wenn die automatische Bewertung danebenliegt, ändert der Host sie im Host-Menü.</p>
     <button class="btn" type="button" data-close>Verstanden</button>
+  </dialog>
+
+  <dialog id="pool" class="pool" aria-labelledby="poolTitle">
+    <header>
+      <div><h2 id="poolTitle">Fragen-Pool</h2><p>Tippe an, was drankommen soll. Die ersten sechs landen auf Board 1.</p></div>
+      <button class="tool" type="button" data-close>Schließen</button>
+    </header>
+    <input id="poolFind" type="text" autocomplete="off" spellcheck="false" placeholder="Kategorie suchen" aria-label="Kategorie suchen">
+    <div id="poolThemes" class="poolThemes" role="group" aria-label="Themen"></div>
+    <div id="poolGrid" class="poolGrid"><p id="poolNone" hidden>Hier ist nichts. Probier ein anderes Thema.</p></div>
+    <footer>
+      <div class="poolState" aria-live="polite"><b id="poolCount"></b><span id="poolInfo"></span><div><i id="poolBar"></i></div></div>
+      <button id="poolClear" class="btn alt" type="button">Leeren</button>
+      <button id="poolRandom" class="btn alt" type="button">🎲 Zufall</button>
+      <button class="btn" type="button" data-close>Fertig</button>
+    </footer>
   </dialog>
 
   <dialog id="exitAsk" class="ask" aria-labelledby="exitTitle">

@@ -2,6 +2,7 @@
 // Kein DOM, kein Netzwerk: dadurch komplett testbar (siehe test/).
 
 import { judge, solution } from './judge.js';
+import { ALL_VALUE, KINDS, rank } from './mitmachen.js';
 
 export const VALUES = [100, 200, 300, 500];
 export const TIMES = {
@@ -9,6 +10,8 @@ export const TIMES = {
   buzz: 7000,      // 7 s zum Buzzern
   steal: 20000,    // nach dem Buzzern 20 s zum Tippen
   reveal: 11000,   // Auflösung, danach geht es von selbst weiter
+  revealAll: 15000, // Auflösung einer Mitmach-Runde, da gibt es mehr zu sehen
+  graceAll: 1500,
   opening: 6800,   // Intro-Video und erstes Board
   intro: 4200,     // Einblendung des zweiten Boards
   buzzCollect: 280, // so lange werden Buzzer gesammelt, dann zählt die Reaktionszeit
@@ -27,10 +30,21 @@ const shuffle = (list, rng) => {
   return a;
 };
 
-export function pickCategories(categories, played, rng) {
-  // Zuerst Kategorien, die auf diesem Gerät am längsten nicht dran waren.
+// Wählt 12 Kategorien: zuerst die Wünsche des Hosts (die ersten sechs kommen
+// aufs erste Board), der Rest wird ausgelost. Drei davon sind Mitmach-Runden.
+export const ROUND = 12;
+export function pickCategories(categories, played, rng, picked = []) {
+  const ids = new Set(categories.map((c) => c.id));
+  const wish = [...new Set(picked)].filter((id) => ids.has(id)).slice(0, ROUND);
+  // Ausgelost werden zuerst Kategorien, die am längsten nicht dran waren.
   const last = (c) => played.lastIndexOf(c.id);
-  return shuffle(categories, rng).sort((a, b) => last(a) - last(b)).slice(0, 12).map((c) => c.id);
+  const pool = shuffle(categories.filter((c) => !wish.includes(c.id)), rng).sort((a, b) => last(a) - last(b)).map((c) => c.id);
+  const isAll = (id) => !!categories.find((c) => c.id === id).all;
+  const free = ROUND - wish.length, joint = pool.filter(isAll).slice(0, Math.min(free, Math.max(0, 3 - wish.filter(isAll).length)));
+  const solo = pool.filter((id) => !isAll(id)).slice(0, free - joint.length);
+  if (wish.length) return [...wish, ...shuffle([...solo, ...joint], rng)];
+  const k = Math.min(joint.length, rng() < 0.5 ? 1 : 2);
+  return [...shuffle([...joint.slice(0, k), ...solo.slice(0, 6 - k)], rng), ...shuffle([...joint.slice(k), ...solo.slice(6 - k)], rng)];
 }
 
 // Geklaute Fragen bringen nur die Hälfte.
@@ -45,7 +59,7 @@ export class Game {
     this.onChange = onChange;
     this.s = saved || {
       phase: 'lobby', size: 6, players: [], order: [], board: 0, boards: [[], []], used: [],
-      turn: 0, cur: null, last: null, until: 0, qid: 0, nextId: 1,
+      turn: 0, cur: null, last: null, until: 0, qid: 0, nextId: 1, picked: [],
     };
     if (saved) {
       this.s.players.forEach((p) => { p.online = false; p.awaySince = this.now(); });
@@ -108,10 +122,18 @@ export class Game {
 
   // ---- Ablauf
 
+  // Wunschkategorien für die nächste Runde
+  setPicked(list) {
+    if (!['lobby', 'final'].includes(this.s.phase) || !Array.isArray(list)) return;
+    this.s.picked = [...new Set(list)].filter((id) => this.byId.has(id)).slice(0, ROUND);
+    this.changed();
+  }
+
   start(played = []) {
     const s = this.s;
     if (s.phase !== 'lobby' && s.phase !== 'final') return false;
-    const ids = pickCategories(this.categories, played, this.rng);
+    const ids = pickCategories(this.categories, played, this.rng, s.picked);
+    s.picked = [];
     s.boards = [ids.slice(0, 6), ids.slice(6, 12)];
     s.players.forEach((p) => Object.assign(p, { score: 0, right: 0, wrong: 0, steals: 0 }));
     s.order = shuffle(s.players.map((p) => p.id), this.rng);
@@ -126,7 +148,10 @@ export class Game {
     this.changed();
   }
 
-  value(row) { return VALUES[row] * (this.s.board + 1); }
+  value(col, row) {
+    const s = this.s;
+    return (this.byId.get(s.boards[s.board][col]).all ? ALL_VALUE : VALUES[row]) * (s.board + 1);
+  }
 
   pick(pid, col, row) {
     const s = this.s;
@@ -136,7 +161,14 @@ export class Game {
     if (s.used.includes(key)) return;
     s.used.push(key);
     s.qid++;
-    s.cur = { cat: s.boards[s.board][col], col, row, value: this.value(row), tries: [], who: pid, steal: false };
+    s.cur = { cat: s.boards[s.board][col], col, row, value: this.value(col, row), tries: [], who: pid, steal: false };
+    const q = this.question();
+    if (q.kind) {
+      Object.assign(s.cur, { who: null, all: true, subs: {}, mix: q.kind === 'reihe' ? this.mixed(q.t.length) : null });
+      s.phase = 'alle';
+      s.until = this.now() + KINDS[q.kind].time;
+      return this.changed();
+    }
     s.phase = 'answer';
     s.until = this.now() + TIMES.answer;
     this.changed();
@@ -148,6 +180,45 @@ export class Game {
     const clean = String(text || '').trim().slice(0, 80);
     if (!clean) return;
     this.settle(clean, judge(this.question(), clean));
+  }
+
+  // ---- Mitmach-Runden
+
+  mixed(n) {
+    const list = [...Array(n).keys()];
+    for (;;) { const m = shuffle(list, this.rng); if (m.some((x, i) => x !== i)) return m; }
+  }
+
+  submit(pid, qid, v) {
+    const s = this.s;
+    if (s.phase !== 'alle' || qid !== s.qid || !this.player(pid) || s.cur.subs[pid] !== undefined) return;
+    const q = this.question(), clean = KINDS[q.kind].clean(v, q);
+    if (clean === null) return;
+    s.cur.subs[pid] = clean;
+    if (this.allIn()) this.settleAll(); else this.changed();
+  }
+
+  allIn() {
+    // Kurz getrennte Geräte (Neuladen, Funkloch) bekommen fünf Sekunden Zeit.
+    const here = this.s.players.filter((p) => p.online || this.now() - p.awaySince < 5000);
+    return here.length > 0 && here.every((p) => this.s.cur.subs[p.id] !== undefined);
+  }
+
+  // strict = Zeit um: wer nichts abgegeben hat, zählt als Letzter.
+  settleAll(strict = true) {
+    const s = this.s, c = s.cur, q = this.question(), k = KINDS[q.kind];
+    const list = s.players.filter((p) => c.subs[p.id] !== undefined || (strict && p.online))
+      .map((p) => ({ who: p.id, gap: c.subs[p.id] === undefined ? null : k.gap(c.subs[p.id], q, c.mix) }));
+    c.tries = rank(list, c.value, k.good(q)).map((e) => ({
+      ...e, v: c.subs[e.who] ?? null, steal: false,
+      text: e.gap === null ? '' : k.show(c.subs[e.who], q), off: e.gap === null ? 'keine Antwort' : k.off(e.gap, q),
+    }));
+    for (const t of c.tries) {
+      const p = this.player(t.who);
+      p.score += t.delta;
+      if (t.delta > 0) p.right++; else if (t.delta < 0) p.wrong++;
+    }
+    this.reveal();
   }
 
   settle(text, ok) {
@@ -210,7 +281,7 @@ export class Game {
     const s = this.s;
     s.cur.who = null;
     s.phase = 'reveal';
-    s.until = this.now() + TIMES.reveal;
+    s.until = this.now() + (s.cur.all ? TIMES.revealAll : TIMES.reveal);
     s.last = s.cur;
     this.changed();
   }
@@ -252,6 +323,7 @@ export class Game {
     if (!s.until) return;
     if (s.phase === 'intro' && now >= s.until) { s.phase = 'board'; s.until = 0; this.changed(); }
     else if (s.phase === 'answer' && now >= s.until + TIMES.grace) this.settle('', false);
+    else if (s.phase === 'alle' && (now >= s.until + TIMES.graceAll || this.allIn())) this.settleAll();
     else if (s.phase === 'buzz' && !this.buzzCloses && now >= s.until + TIMES.grace) this.reveal();
     else if (s.phase === 'reveal' && now >= s.until) this.next();
   }
@@ -273,7 +345,7 @@ export class Game {
   // Automatische Bewertung umdrehen, auch noch nach der Frage.
   overrule(index) {
     const s = this.s, c = s.cur || s.last, t = c?.tries[index];
-    if (!t) return;
+    if (!t || c.all) return;
     const give = (x, delta) => { const p = this.player(x.who); if (p) p.score += delta - x.delta; x.delta = delta; };
     const count = (x, key, n) => { const p = this.player(x.who); if (p) p[key] = Math.max(0, p[key] + n); };
     if (t.ok) {
@@ -301,6 +373,7 @@ export class Game {
   skip() {
     const s = this.s;
     if (s.phase === 'answer' || s.phase === 'buzz') { this.buzzes = []; this.buzzCloses = 0; this.reveal(); }
+    else if (s.phase === 'alle') this.settleAll(false);
     else if (s.phase === 'reveal') this.next();
     else if (s.phase === 'board') { this.advanceTurn(); this.changed(); }
   }
@@ -341,13 +414,15 @@ export class Game {
       left: s.until ? Math.max(0, s.until - this.now()) : 0,
       turn: s.phase === 'lobby' ? null : this.turnPlayer?.id ?? null,
       players: s.players.map(({ token, awaySince, ...p }) => p),
-      cats: s.boards[s.board].map((id) => { const k = this.byId.get(id); return { name: k.name, icon: k.icon }; }),
+      cats: s.boards[s.board].map((id) => { const k = this.byId.get(id); return { name: k.name, icon: k.icon, all: !!k.all }; }),
+      picked: ['lobby', 'final'].includes(s.phase) ? (s.picked || []).map((id) => this.byId.get(id).name) : [],
       cur: c && {
         col: c.col, row: c.row, value: c.value, who: c.who, steal: c.steal, round: c.round || 0, tries: tries(c),
-        cat: this.byId.get(c.cat).name, q: q.q, big: q.big || '', img: q.img || '',
-        ...(s.phase === 'reveal' ? { solution: solution(q), note: q.note || '', full: q.full || '' } : {}),
+        cat: this.byId.get(c.cat).name, q: q.q, big: q.big || '', img: q.img || '', fx: q.fx || null,
+        ...(c.all ? { all: true, kind: q.kind, time: KINDS[q.kind].time, done: Object.keys(c.subs), p: { ...q.p, ...(c.mix ? { list: c.mix.map((i) => q.t[i]) } : {}) } } : {}),
+        ...(s.phase === 'reveal' ? { solution: solution(q), note: q.note || '', full: q.full || '', ...(c.all ? { t: q.t, mix: c.mix } : {}) } : {}),
       },
-      last: s.last && s.phase !== 'final' ? { cat: this.byId.get(s.last.cat).name, value: s.last.value, solution: solution(this.question(s.last)), tries: tries(s.last) } : null,
+      last: s.last && s.phase !== 'final' ? { cat: this.byId.get(s.last.cat).name, value: s.last.value, all: !!s.last.all, solution: solution(this.question(s.last)), tries: s.last.all ? [] : tries(s.last) } : null,
     };
   }
 }

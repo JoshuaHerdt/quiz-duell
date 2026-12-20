@@ -1,7 +1,9 @@
-import { CATEGORIES } from './questions.js';
-import { Game, TIMES, VALUES, gain } from './engine.js';
+import { CATEGORIES, THEMEN } from './questions.js';
+import { Game, ROUND, TIMES, VALUES, gain, pickCategories } from './engine.js';
+import { ALL_VALUE } from './mitmachen.js';
+import { feld, loesung, mini } from './felder.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
-import { play, unlock, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm } from './fx.js';
+import { play, unlock, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm, melody } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
 const FACES = ['🦊', '🐥', '🐸', '🐳', '🐷', '🐙'];
@@ -28,6 +30,78 @@ let buzzSent = '';
 let submitted = '';
 let size = 4;
 let step = 100;
+let field = null;     // Eingabefeld der laufenden Mitmach-Runde
+let fieldKey = '';
+let hushTune = () => {};
+
+// ---------------------------------------------------------------- Fragen-Pool
+
+// Reihenfolge = Reihenfolge im Spiel: 1 bis 6 auf Board 1, 7 bis 12 auf Board 2
+let picks = (store.get(localStorage, 'kd-pool') || []).filter((id) => CATEGORIES.some((c) => c.id === id)).slice(0, ROUND);
+let theme = '';
+
+function setPicks(list) {
+  picks = list;
+  store.set(localStorage, 'kd-pool', picks);
+  game?.setPicked(picks);
+  drawPool();
+}
+
+const poolCards = new Map(CATEGORIES.map((c) => {
+  const b = el('button', `poolCard${c.all ? ' alle' : ''}`);
+  b.type = 'button';
+  b.append(el('span', 'ico', c.icon), el('b', '', c.name), el('small', '', THEMEN[c.thema]), el('i'));
+  b.onclick = () => {
+    if (picks.includes(c.id)) return setPicks(picks.filter((x) => x !== c.id));
+    if (picks.length >= ROUND) return toast(`${ROUND} Kategorien sind das Maximum. Nimm erst eine raus.`);
+    play('tick');
+    setPicks([...picks, c.id]);
+  };
+  $('poolGrid').append(b);
+  return [c.id, b];
+}));
+
+function drawPool() {
+  const n = picks.length, played = new Set(store.get(localStorage, 'kd-played') || []), find = $('poolFind').value.trim().toLowerCase();
+  let shown = 0;
+  for (const c of CATEGORIES) {
+    const b = poolCards.get(c.id), at = picks.indexOf(c.id);
+    b.setAttribute('aria-pressed', String(at >= 0));
+    b.classList.toggle('zwei', at >= 6);
+    b.classList.toggle('alt', played.has(c.id));
+    b.lastChild.textContent = at >= 0 ? `Board ${at < 6 ? 1 : 2}` : played.has(c.id) ? 'schon gespielt' : '';
+    b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme) || (find && !`${c.name} ${THEMEN[c.thema]}`.toLowerCase().includes(find));
+    if (!b.hidden) shown++;
+  }
+  $('poolNone').hidden = shown > 0;
+  [...$('poolThemes').children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === theme)));
+  $('poolCount').textContent = `${n} von ${ROUND}`;
+  $('poolInfo').textContent = !n ? 'Nichts gewählt? Dann lost das Spiel alles aus.' : n === ROUND ? 'Beide Boards sind voll.' : `Die restlichen ${ROUND - n} lost das Spiel aus.`;
+  $('poolBar').style.transform = `scaleX(${n / ROUND})`;
+  $('poolClear').disabled = !n;
+  const label = n ? `Fragen-Pool: ${n} gewählt` : 'Fragen-Pool';
+  for (const id of ['poolHome', 'poolLobby', 'poolFinal']) $(id).lastElementChild.textContent = label;
+}
+
+for (const [t, text] of [['', 'Alle'], ['*', 'Ausgewählt'], ...Object.entries(THEMEN)]) {
+  const b = el('button', t === 'alle' ? 'alle' : '', text);
+  b.type = 'button';
+  b.dataset.t = t;
+  b.onclick = () => { theme = t; drawPool(); $('poolGrid').scrollTop = 0; };
+  $('poolThemes').append(b);
+}
+$('poolFind').oninput = drawPool;
+$('poolClear').onclick = () => setPicks([]);
+$('poolRandom').onclick = () => {
+  play('deal');
+  setPicks(pickCategories(CATEGORIES, [...(store.get(localStorage, 'kd-played') || []), ...picks], Math.random));
+  theme = '*';
+  $('poolFind').value = '';
+  drawPool();
+  picks.forEach((id, i) => animate(poolCards.get(id), [{ transform: 'rotateY(90deg) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: i * 45 }));
+};
+for (const id of ['poolHome', 'poolLobby', 'poolFinal']) $(id).onclick = () => { theme = ''; $('poolFind').value = ''; drawPool(); $('pool').showModal(); $('poolGrid').scrollTop = 0; };
+drawPool();
 
 // ---------------------------------------------------------------- Start
 
@@ -94,6 +168,7 @@ function host({ code, name, token: tok, saved = null }) {
   if (!saved) game.s.size = size;
   else me = game.s.players.find((p) => p.host)?.id ?? null;
   me = game.join({ token: tok, name, host: true }).player.id;
+  game.setPicked(picks);
 
   // Uhr im Worker: läuft auch weiter, wenn der Tab kurz im Hintergrund ist.
   const worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)'], { type: 'text/javascript' })));
@@ -141,6 +216,7 @@ function fromClient(conn, m) {
 function action(pid, m) {
   if (m.t === 'pick') game.pick(pid, m.col, m.row);
   else if (m.t === 'answer') game.answer(pid, m.qid, m.text);
+  else if (m.t === 'alle') game.submit(pid, m.qid, m.v);
   else if (m.t === 'buzz') game.buzz(pid, m.qid, m.round, m.ms);
   else if (m.t === 'leave') {
     const c = [...(net?.conns || [])].find((x) => x.pid === pid);
@@ -154,7 +230,8 @@ const act = (m) => (game ? action(me, m) : net?.send(m));
 function startGame() {
   const played = store.get(localStorage, 'kd-played') || [];
   if (!game.start(played)) return;
-  store.set(localStorage, 'kd-played', [...played, ...game.s.boards.flat()].slice(-48));
+  store.set(localStorage, 'kd-played', [...played, ...game.s.boards.flat()].slice(-84));
+  setPicks([]); // Revanche soll neue Fragen bringen
 }
 
 // ---------------------------------------------------------------- Mitspieler
@@ -198,6 +275,8 @@ function leave() {
   const closing = net;
   setTimeout(() => closing?.close(), 300);
   net = null; game = null; view = null; me = null; room = null; deadline = 0;
+  dropField();
+  hushTune();
   store.del(sessionStorage, 'kd-session');
   $('join').disabled = false;
   $('join').textContent = 'Beitreten';
@@ -319,6 +398,9 @@ function drawLobby(old) {
   $('start').hidden = !isHost;
   $('start').textContent = full ? 'Los geht’s' : view.players.length === 1 ? 'Allein starten' : 'Schon mal starten';
   $('waitHost').hidden = isHost;
+  $('poolLobby').hidden = !isHost;
+  $('wishes').hidden = !view.picked?.length;
+  $('wishes').replaceChildren(el('b', '', 'Auf jeden Fall dabei: '), (view.picked || []).join(', '));
 }
 const headcount = (x) => x.players.length;
 
@@ -329,13 +411,14 @@ function drawBoard(old) {
     b.dataset.key = key;
     b.replaceChildren(...view.cats.map((c, col) => {
       const d = el('div', 'col');
-      const head = el('h3', 'cat');
+      const head = el('h3', c.all ? 'cat alle' : 'cat'), worth = (row) => (c.all ? ALL_VALUE : VALUES[row]) * (view.board + 1);
       head.append(el('span', 'ico', c.icon), el('span', '', c.name));
-      d.append(head, ...VALUES.map((val, row) => {
-        const t = el('button', 'tile', String(val * (view.board + 1)));
+      if (c.all) head.append(el('small', '', 'Alle spielen mit'));
+      d.append(head, ...VALUES.map((_, row) => {
+        const t = el('button', 'tile', String(worth(row)));
         t.type = 'button';
         t.dataset.key = `${col}-${row}`;
-        t.setAttribute('aria-label', `${c.name}, ${val * (view.board + 1)} Punkte`);
+        t.setAttribute('aria-label', `${c.name}, ${worth(row)} Punkte`);
         t.onclick = () => { act({ t: 'pick', col, row }); };
         return t;
       }));
@@ -394,8 +477,9 @@ function opener(room4video) {
 
 function drawCard(old) {
   const c = view.cur, card = $('card');
-  if (!c) { card.hidden = true; document.activeElement === $('answer') && $('answer').blur(); return; }
-  const fresh = card.hidden || old?.qid !== view.qid;
+  if (!c?.all) dropField();
+  if (!c) { hushTune(); card.hidden = true; document.activeElement === $('answer') && $('answer').blur(); return; }
+  const fresh = card.hidden || old?.qid !== view.qid, v0 = view.qid;
   card.hidden = false;
   if (fresh) {
     $('cardCat').textContent = c.cat;
@@ -405,16 +489,22 @@ function drawCard(old) {
     $('cardBig').textContent = c.big;
     $('cardBig').classList.toggle('letters', /[A-Z]/.test(c.big));
     $('cardImg').hidden = !c.img;
-    if (c.img) { $('cardImg').src = c.img; $('cardImg').alt = c.img.includes('flaggen') ? 'Gesuchte Flagge' : 'Nahaufnahme'; }
-    $('cardImg').classList.toggle('photo', !!c.img && !c.img.includes('flaggen'));
+    if (c.img) { $('cardImg').src = c.img; $('cardImg').alt = c.img.includes('flaggen') ? 'Gesuchte Flagge' : c.img.includes('bilder/') ? 'Gesuchter Umriss' : 'Nahaufnahme'; }
+    $('cardImg').classList.toggle('photo', !!c.img && !/flaggen|bilder/.test(c.img));
+    $('cardImg').classList.toggle('umriss', !!c.img && c.img.includes('bilder/'));
+    $('tune').hidden = !c.fx?.melodie;
+    hushTune();
+    if (c.fx?.melodie) setTimeout(() => { if (view?.qid === v0 && view.cur) playTune(); }, 700);
     flyIn(card, c);
     play('pick');
   }
 
   const phaseKey = `${view.phase}|${c.who}|${c.round}`, oldKey = old?.cur && old.qid === view.qid ? `${old.phase}|${old.cur.who}|${old.cur.round}` : '';
   const changed = fresh || phaseKey !== oldKey;
-  total = { answer: c.steal ? TIMES.steal : TIMES.answer, buzz: TIMES.buzz, reveal: TIMES.reveal }[view.phase] || 1;
+  total = { answer: c.steal ? TIMES.steal : TIMES.answer, buzz: TIMES.buzz, reveal: c.all ? TIMES.revealAll : TIMES.reveal, alle: c.time }[view.phase] || 1;
   card.dataset.phase = view.phase;
+  card.classList.toggle('alle', !!c.all);
+  card.dataset.kind = c.kind || '';
 
   const answering = view.phase === 'answer', my = answering && c.who === me;
   $('answerForm').hidden = !my;
@@ -444,14 +534,17 @@ function drawCard(old) {
     $('buzzText').textContent = out ? 'Die anderen dürfen jetzt klauen' : sent ? 'Gebuzzert!' : `Weißt du es? Klau dir ${points(gain(c, true))} Punkte!`;
   }
 
+  if (c.all) drawAll(old, changed);
+  else { $('feld').hidden = $('abgeben').hidden = $('fertig').hidden = true; }
+
   // Bisherige Versuche
-  $('tries').replaceChildren(...c.tries.map((t) => {
+  if (!c.all) $('tries').replaceChildren(...c.tries.map((t) => {
     const p = view.players.find((x) => x.id === t.who), li = el('li', `try c${p?.color ?? 0} ${t.ok ? 'ok' : 'no'}`);
     li.append(el('b', '', p?.name ?? 'Jemand'), el('span', '', t.text ? `„${t.text}“` : t.steal ? 'gebuzzert, aber keine Antwort' : 'keine Antwort'), el('em', '', t.delta ? `${t.delta > 0 ? '+' : '−'}${Math.abs(t.delta)}` : '±0'));
     return li;
   }));
   const before = old?.cur && old.qid === view.qid ? old.cur.tries.length : 0;
-  if (c.tries.length > before) {
+  if (!c.all && c.tries.length > before) {
     const t = c.tries.at(-1);
     if (t.ok) {
       play('right');
@@ -474,13 +567,91 @@ function drawCard(old) {
     $('solution').textContent = c.solution;
     $('note').textContent = c.note;
     $('next').hidden = !game;
+    hushTune();
     if (changed) {
       animate($('solution'), [{ transform: 'scale(.4) rotate(-6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480 });
       $('answer').blur();
-      if (!c.tries.some((t) => t.ok)) play('tick');
+      if (!c.all && !c.tries.some((t) => t.ok)) play('tick');
     }
   }
 }
+
+const playTune = () => {
+  hushTune();
+  if (isMuted()) return toast('Dein Ton ist aus. Schalte ihn oben am Lautsprecher ein.');
+  hushTune = melody(view.cur.fx.melodie, view.cur.fx.bpm);
+};
+$('tune').onclick = playTune;
+
+// ---- Mitmach-Runden: Alle haben das Eingabefeld gleichzeitig auf dem Schirm.
+
+function dropField() {
+  if (!field) return;
+  field.stop?.();
+  field = null;
+  fieldKey = '';
+  $('feld').replaceChildren();
+}
+
+const colorOf = (id) => view.players.find((p) => p.id === id)?.color ?? 0;
+
+function drawAll(old, changed) {
+  const c = view.cur, open = view.phase === 'alle', done = c.done.includes(me), key = `${view.qid}`;
+  const box = $('feld');
+  if (open && !done && fieldKey !== key) {
+    dropField();
+    fieldKey = key;
+    submitted = '';
+    field = feld({ ...c, color: colorOf(me) }, { submit: () => sendField(true) });
+    box.replaceChildren(field.node);
+    if (field.focus) setTimeout(() => field?.focus?.(), 600);
+    if (field.sound && isMuted()) toast('Dein Ton ist aus. Schalte ihn oben am Lautsprecher ein.');
+  }
+  const sent = done || submitted === key;
+  box.hidden = open ? !field || (sent && !!field.self) : false;
+  box.inert = sent;
+  box.classList.toggle('zu', open && sent);
+  $('abgeben').hidden = !open || sent || !field || !!field.self;
+  $('fertig').hidden = !open;
+  if (open) {
+    const here = view.players.filter((p) => p.online || c.done.includes(p.id)), missing = here.filter((p) => !c.done.includes(p.id) && p.id !== me);
+    $('fertig').replaceChildren(...here.map((p) => { const s = el('span', `face c${p.color}${c.done.includes(p.id) ? ' da' : ''}`, FACES[p.color]); s.title = p.name; return s; }),
+      el('b', '', !sent ? (here.length > 1 ? 'Alle antworten gleichzeitig' : '') : missing.length ? `Abgegeben! Es fehl${missing.length > 1 ? 'en' : 't'} noch ${missing.map((p) => p.name).join(', ')}` : 'Abgegeben!'));
+    if (old?.qid === view.qid && old.cur?.done && c.done.length > old.cur.done.length) play('join');
+  }
+  if (view.phase !== 'reveal') { $('tries').replaceChildren(); return; }
+  if (!changed) return;
+  dropField();
+  const pic = loesung(c, colorOf);
+  box.hidden = !pic;
+  box.inert = false;
+  box.replaceChildren(...(pic ? [pic] : []));
+  $('tries').replaceChildren(...c.tries.map((t, i) => {
+    const li = el('li', `platz c${colorOf(t.who)}${t.delta > 0 ? ' ok' : t.delta < 0 ? ' no' : ''}`), m = mini(c, t), who = el('div');
+    who.append(el('b', '', name(t.who)), el('span', '', [t.text, t.off].filter(Boolean).join(', ')));
+    li.append(m || el('span', 'face', FACES[colorOf(t.who)]), who, el('em', '', t.delta ? `${t.delta > 0 ? '+' : '−'}${Math.abs(t.delta)}` : '±0'));
+    animate(li, [{ transform: 'translateX(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 250 + (c.tries.length - i) * 130 });
+    return li;
+  }));
+  const own = c.tries.find((t) => t.who === me);
+  if (own?.delta < 0) { play('wrong'); buzzPhone(250); } else if (c.tries.some((t) => t.ok)) play('right');
+  if (own?.ok) { const r = $('card').getBoundingClientRect(); confetti(r.left + 10, r.top + 20, 70); confetti(r.right - 10, r.top + 20, 70); }
+}
+
+function sendField(tapped) {
+  if (view?.phase !== 'alle' || !field || submitted === `${view.qid}`) return;
+  const v = field.read();
+  if (v === null || (tapped && field.full && !field.full())) {
+    if (tapped) toast(field.full ? 'Tippe erst alle der Reihe nach an.' : 'Du hast noch nichts eingestellt. Keine Antwort kostet Punkte.');
+    return;
+  }
+  submitted = `${view.qid}`;
+  field.stop?.();
+  document.activeElement?.blur?.();
+  act({ t: 'alle', qid: view.qid, v });
+  if (view?.phase === 'alle') drawAll(view, false);
+}
+$('abgeben').onclick = () => sendField(true);
 
 // Die Karte wächst aus dem angetippten Feld heraus.
 function flyIn(card, c) {
@@ -510,7 +681,7 @@ function drawPlayers(old) {
   for (const p of view.players) {
     const li = list.querySelector(`[data-id="${p.id}"]`), was = old?.players.find((x) => x.id === p.id);
     const active = view.cur ? view.cur.who === p.id : view.turn === p.id;
-    li.className = `player c${p.color}${active ? ' active' : ''}${p.online ? '' : ' away'}${view.cur?.tries.some((t) => t.who === p.id && !t.ok) ? ' out' : ''}`;
+    li.className = `player c${p.color}${active ? ' active' : ''}${p.online ? '' : ' away'}${view.cur?.tries.some((t) => t.who === p.id && (view.cur.all ? t.delta < 0 : !t.ok)) ? ' out' : ''}${view.phase === 'alle' && view.cur.done.includes(p.id) ? ' fertig' : ''}`;
     countTo(li.querySelector('.score'), p.score);
     if (was && was.score !== p.score && old.phase !== 'final') floater(li, p.score - was.score);
   }
@@ -531,6 +702,7 @@ function drawFinal() {
   $('awards').replaceChildren(...awards.filter((a) => a[2]).map(([title, why, who]) => { const li = el('li'); li.append(el('b', '', title), el('span', '', who), el('small', '', why)); return li; }));
   $('again').hidden = !game;
   $('waitAgain').hidden = !!game;
+  $('poolFinal').hidden = !game;
   play('win');
   const burst = (n) => { if (view?.phase !== 'final' || n < 0) return; confetti(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * 0.35, 80); setTimeout(() => burst(n - 1), 650); };
   burst(5);
@@ -606,6 +778,7 @@ let lastSec = -1;
   if (hot && sec > 0) play('tick');
   // Zeit um: Was im Feld steht, zählt.
   if (sec === 0 && view.phase === 'answer' && view.cur.who === me) submit();
+  if (sec === 0 && view.phase === 'alle') sendField(false);
 }());
 
 // ---------------------------------------------------------------- Host-Menü
@@ -662,8 +835,8 @@ function drawHost() {
   }
 
   const src = view.cur || view.last;
-  $('hostLast').hidden = !src?.tries.length;
-  if (src?.tries.length) {
+  $('hostLast').hidden = !src?.tries.length || src.all;
+  if (src?.tries.length && !src.all) {
     $('hostLastTitle').textContent = view.cur ? 'Bewertung ändern' : 'Letzte Bewertung ändern';
     $('hostTries').replaceChildren(...src.tries.map((t, i) => {
       const li = el('li'), b = el('button', 'btn small alt', t.ok ? 'Doch falsch' : 'Doch richtig');
@@ -673,7 +846,7 @@ function drawHost() {
       return li;
     }));
   }
-  $('hostSkip').textContent = { board: 'Nächsten Spieler dranlassen', answer: 'Frage auflösen', buzz: 'Frage auflösen', reveal: 'Weiter' }[view.phase] || 'Überspringen';
+  $('hostSkip').textContent = { board: 'Nächsten Spieler dranlassen', answer: 'Frage auflösen', buzz: 'Frage auflösen', alle: 'Jetzt auswerten', reveal: 'Weiter' }[view.phase] || 'Überspringen';
   $('hostSkip').disabled = view.phase === 'intro';
   $('hostEnd').textContent = view.board ? 'Spiel beenden und auswerten' : 'Direkt zu Board 2';
   $('hostEnd').disabled = !['board', 'reveal'].includes(view.phase);
@@ -691,15 +864,15 @@ $('hostLobby').onclick = () => {
 // damit Frage und Antwortfeld immer zu sehen sind (vor allem auf iOS).
 const vv = window.visualViewport;
 function fit() {
-  const typing = document.activeElement === $('answer') && vv.height < 560;
+  const typing = document.activeElement?.matches('#answer, .zahl input') && vv.height < 560;
   document.body.classList.toggle('tight', typing);
   document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
   if (view?.cur) scrollTo(0, 0);
 }
 if (vv) {
   vv.addEventListener('resize', fit);
-  $('answer').addEventListener('focus', () => setTimeout(fit, 350));
-  $('answer').addEventListener('blur', () => setTimeout(fit, 60));
+  $('card').addEventListener('focusin', () => setTimeout(fit, 350));
+  $('card').addEventListener('focusout', () => setTimeout(fit, 60));
   fit();
 }
 

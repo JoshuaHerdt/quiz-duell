@@ -1,19 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { CATEGORIES } from '../js/questions.js';
+import { CATEGORIES, THEMEN } from '../js/questions.js';
 import { judge, solution, readNumbers } from '../js/judge.js';
-import { Game, TIMES } from '../js/engine.js';
+import { Game, TIMES, pickCategories } from '../js/engine.js';
+import { KINDS, FORMEN, km, landGap, rank, shapeGap, toMap, fromMap } from '../js/mitmachen.js';
 
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 25);
-  assert.equal(new Set(CATEGORIES.map((c) => c.id)).size, 25);
+  assert.equal(CATEGORIES.length, 101);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 101);
+  assert.equal(CATEGORIES.filter((c) => c.all).length, 11);
   for (const c of CATEGORIES) {
     assert.equal(c.items.length, 4, c.name);
     assert.ok(c.name.length <= 26, c.name);
+    assert.ok(THEMEN[c.thema], c.name);
     for (const q of c.items) {
+      assert.ok(q.note && q.q);
+      if (c.all) { assert.ok(KINDS[q.kind] && q.show && q.t !== undefined, q.q); continue; }
       assert.ok(judge(q, solution(q)), `Lösung nicht akzeptiert: ${q.q} → ${solution(q)}`);
       for (const a of q.a || []) assert.ok(judge(q, a), `${q.q} → ${a}`);
       for (const n of q.no || []) assert.ok(!judge(q, n), `Falsch akzeptiert: ${q.q} → ${n}`);
@@ -30,7 +35,7 @@ test('Buchstabensalat geht auf', () => {
 });
 
 test('Keine Antwort einer Frage gilt versehentlich bei den Nachbarfragen', () => {
-  for (const c of CATEGORIES) for (const q of c.items) for (const o of c.items) {
+  for (const c of CATEGORIES.filter((x) => !x.all)) for (const q of c.items) for (const o of c.items) {
     if (o !== q && c.id !== 'nah' && solution(o) !== solution(q)) assert.ok(!judge(q, solution(o)), `${q.q} akzeptiert ${solution(o)}`);
   }
 });
@@ -47,9 +52,11 @@ test('Bewertung verzeiht Tippfehler und ganze Sätze', () => {
   assert.deepEqual(readNumbers('1.300'), [1300]);
 });
 
-function setup(n) {
+const QUIZ = CATEGORIES.filter((c) => !c.all), ALLE = CATEGORIES.filter((c) => c.all);
+
+function setup(n, categories = QUIZ) {
   let t = 1_000_000;
-  const g = new Game({ categories: CATEGORIES, now: () => t, rng: () => 0.37 });
+  const g = new Game({ categories, now: () => t, rng: () => 0.37 });
   g.s.size = 6;
   const ps = Array.from({ length: n }, (_, i) => g.join({ token: `t${i}`, name: `S${i}`, host: i === 0 }).player);
   g.start();
@@ -224,4 +231,106 @@ test('Klauen: richtig +50 %, falsch −50 %, auch wenn der Host umdreht und auf 
   assert.deepEqual([a.score, b.score], [-500, 500]);
   g.overrule(1);
   assert.deepEqual([a.score, b.score], [-500, -500]);
+});
+
+test('Mitmach-Runde: Bester bekommt 300 oder 600, Schlechtester verliert die Hälfte, sonst passiert nichts', () => {
+  for (const board of [0, 1]) {
+    const { g, ps } = setup(4, ALLE);
+    g.s.board = board;
+    g.s.boards[board][0] = 'schaetzen';
+    const v = 300 * (board + 1);
+    for (const row of [0, 3]) assert.equal(g.value(0, row), v);
+    g.pick(g.turnPlayer.id, 0, 0);
+    assert.equal(g.s.phase, 'alle');
+    assert.ok(!JSON.stringify(g.view()).includes('330'), 'Lösung bleibt geheim');
+    [300, 331, 5000, 200].forEach((x, i) => g.submit(ps[i].id, g.s.qid, x));
+    assert.equal(g.s.phase, 'reveal');
+    assert.deepEqual(ps.map((p) => p.score), [0, v, -v / 2, 0]);
+    assert.equal(g.view().cur.tries[0].who, ps[1].id);
+  }
+});
+
+test('Mitmach-Runde: Zeit um, Gleichstand, allein, getrennt, überspringen', () => {
+  const { g, ps, wait } = setup(3, ALLE);
+  g.s.boards[0][0] = 'schaetzen';
+  g.pick(g.turnPlayer.id, 0, 0);
+  g.submit(ps[0].id, g.s.qid, 300);
+  g.submit(ps[0].id, g.s.qid, 330);
+  g.submit(ps[1].id, g.s.qid, 'Quatsch');
+  g.submit(ps[1].id, g.s.qid, 360);
+  wait(KINDS.zahl.time + TIMES.graceAll + 100);
+  assert.deepEqual(ps.map((p) => p.score), [300, 300, -150], 'gleich gut: beide bekommen Punkte, keine Antwort verliert');
+  g.next();
+  g.pick(g.turnPlayer.id, 0, 1);
+  g.submit(ps[0].id, g.s.qid, 206);
+  g.submit(ps[1].id, g.s.qid, 100);
+  g.leave(ps[2].id);
+  wait(200);
+  assert.equal(g.s.phase, 'reveal', 'wer geht, hält niemanden auf');
+  assert.deepEqual(ps.map((p) => p.score), [600, 150, -150]);
+  g.next();
+  g.pick(g.turnPlayer.id, 0, 2);
+  g.skip();
+  assert.deepEqual(ps.map((p) => p.score), [600, 150, -150], 'überspringen kostet nichts');
+  assert.deepEqual(rank([{ who: 1, gap: 2 }, { who: 2, gap: 2 }], 300, 0).map((x) => x.delta), [300, 300]);
+  assert.deepEqual(rank([{ who: 1, gap: null }, { who: 2, gap: null }], 300, 0).map((x) => x.delta), [-150, -150]);
+  assert.deepEqual([rank([{ who: 1, gap: 5 }], 300, 10)[0].delta, rank([{ who: 1, gap: 11 }], 300, 10)[0].delta], [300, -150]);
+});
+
+test('Automarken: alle im richtigen Land bekommen die Punkte', () => {
+  const { g, ps } = setup(4, ALLE);
+  g.s.boards[0][0] = 'autoland';
+  g.pick(g.turnPlayer.id, 0, 0);
+  // Stockholm, Göteborg, Oslo, Madrid
+  [[59.33, 18.07], [57.71, 11.97], [59.91, 10.75], [40.4, -3.7]].forEach((x, i) => g.submit(ps[i].id, g.s.qid, x));
+  assert.deepEqual(ps.map((p) => p.score), [300, 300, 0, -150]);
+  const land = (row) => find('autoland', row).t.rings;
+  for (const [row, spot] of [[1, [50.08, 14.43]], [2, [37.57, 126.98]], [2, [35.18, 129.07]], [3, [44.43, 26.1]]]) assert.equal(landGap(spot, land(row)), 0);
+  for (const [row, spot] of [[1, [52.52, 13.4]], [2, [39.03, 125.75]], [3, [42.7, 23.32]], [0, [60.17, 24.94]]]) assert.ok(landGap(spot, land(row)) > 25);
+});
+
+test('Jede Mitmach-Frage: Lösung ist Volltreffer, Unsinn wird abgelehnt', () => {
+  const perfect = { farbe: (q) => hex2hsl(q.t), reihe: (q) => q.t.map((_, i) => i), malen: (q) => [[...FORMEN[q.t], FORMEN[q.t][0]].map(([x, y]) => (q.t === 'herz' ? [50 + x * 2.4, 50 + y * 2.4] : [50 + x * 40, 50 + y * 40]))], land: (q) => ({ Schweden: [62, 15], Tschechien: [49.8, 15.5], Südkorea: [36.5, 127.9], Rumänien: [45.9, 25] }[q.show]) };
+  for (const c of ALLE) for (const q of c.items) {
+    const k = KINDS[q.kind], v = k.clean((perfect[q.kind] || ((x) => x.t))(q), q), mix = q.kind === 'reihe' ? q.t.map((_, i) => i) : null;
+    assert.ok(v !== null, q.q);
+    const gap = k.gap(v, q, mix);
+    assert.ok(gap <= k.good(q) / 3 + 1e-9, `${q.q}: ${gap}`);
+    assert.equal(typeof k.show(v, q), 'string'); assert.equal(typeof k.off(gap, q), 'string');
+    for (const bad of [undefined, null, 'x', {}, [], [NaN], NaN, Infinity]) assert.equal(k.clean(bad, q), null, `${q.q} nimmt ${bad}`);
+  }
+  // Schlechte Zeichnungen sind schlechter als gute
+  const wobble = (f, n) => [FORMEN[f].map(([x, y], i) => [50 + x * 30 * (1 + n * Math.sin(i)), 50 + y * 30])];
+  assert.ok(shapeGap(wobble('kreis', 0.05), 'kreis') < shapeGap(wobble('kreis', 0.3), 'kreis'));
+  assert.ok(shapeGap(wobble('quadrat', 0), 'kreis') > shapeGap(wobble('kreis', 0.05), 'kreis'));
+  const [x, y] = toMap('welt', [36.17, -115.14]);
+  assert.ok(km(fromMap('welt', x, y), [36.17, -115.14]) < 1);
+});
+
+function hex2hsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d / (1 - Math.abs(2 * l - 1)) * 100, l * 100];
+}
+
+test('Fragen-Pool: Wünsche kommen dran, der Rest wird ausgelost', () => {
+  const wish = ['farbe', 'katze', 'rom'];
+  const ids = pickCategories(CATEGORIES, [], Math.random, wish);
+  assert.deepEqual(ids.slice(0, 3), wish);
+  assert.equal(new Set(ids).size, 12);
+  const all = QUIZ.slice(0, 12).map((c) => c.id);
+  assert.deepEqual(pickCategories(CATEGORIES, [], Math.random, all), all, '12 Wünsche: nichts wird ersetzt');
+  for (let i = 0; i < 40; i++) {
+    const r = pickCategories(CATEGORIES, [], Math.random), n = (x) => x.filter((id) => ALLE.some((c) => c.id === id)).length;
+    assert.equal(new Set(r).size, 12);
+    assert.equal(n(r), 3);
+    assert.ok(n(r.slice(0, 6)) >= 1 && n(r.slice(6)) >= 1, 'auf jedem Board eine Mitmach-Runde');
+  }
+  const { g } = setup(2, CATEGORIES);
+  g.backToLobby();
+  g.setPicked(['katze', 'gibtsnicht', 'katze', 'farbe']);
+  assert.deepEqual(g.view().picked, ['Katzen-Content', 'Farbe bekennen']);
+  g.start();
+  assert.deepEqual(g.s.boards[0].slice(0, 2), ['katze', 'farbe']);
+  assert.deepEqual(g.s.picked, []);
 });
