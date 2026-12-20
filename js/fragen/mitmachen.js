@@ -7,6 +7,9 @@ import { LOGO } from './logos.js';
 const alle = (id, name, icon, kind, ...items) => ({ id, name, icon, thema: 'alle', all: true, items: items.map((q) => ({ kind, p: {}, ...q })) });
 const marke = (name, logo, land, show, note) => ({ q: `Aus welchem Land kommt ${name}?`, t: { name: show, rings: LAND[land] }, p: { map: 'welt', logo: LOGO[logo], name }, show, note });
 
+// Pixelbild: acht Reihen, jede Ziffer ist eine Farbe aus pal (0 = Hintergrund)
+const pixel = (q, pal, reihen, show, note) => { const t = [...reihen.join('')].map(Number); return { q, t, p: { pal, grid: t, ms: 6000 }, show, note }; };
+
 export default [
   alle('schaetzen', 'Gut geschätzt', '🤷', 'zahl',
     { q: 'Wie hoch ist der Eiffelturm, mit Antenne?', t: 330, p: { unit: 'Meter' }, show: '330 Meter', note: 'Im Sommer ein paar Zentimeter mehr. Metall dehnt sich aus, wie der Bauch im Urlaub.' },
@@ -33,6 +36,16 @@ export default [
     { q: 'Stoppe nach genau 10 Sekunden!', t: 10000, show: '10,00 Sekunden', note: 'Fühlt sich in der Mikrowelle länger an.' },
     { q: 'Stoppe nach genau 7,5 Sekunden! Nicht ablenken lassen.', t: 7500, p: { quatsch: true }, show: '7,50 Sekunden', note: 'Die Zahlen auf der Uhr waren frei erfunden. Wie auf jeder Parkuhr.' },
     { q: 'Stoppe nach genau 15 Sekunden!', t: 15000, show: '15,00 Sekunden', note: 'So lange dauert es, bis jemand „Und?“ fragt.' }),
+  alle('bauen', 'Baumeister: Minecraft', '🧱', 'pixel',
+    pixel('Merk dir den Creeper und bau ihn nach!', ['#59b84c', '#10200d'], ['00000000', '00000000', '01100110', '01100110', '00011000', '00111100', '00111100', '00100100'], 'Der Creeper', 'Entstand, weil beim Schwein Höhe und Länge vertauscht waren. Wirklich.'),
+    pixel('Merk dir das Schwein und bau es nach!', ['#f2a7a5', '#fff7f5', '#1b1114', '#d8706f', '#7c2d35'], ['00000000', '00000000', '00000000', '21000012', '00333300', '00433400', '00333300', '00000000'], 'Das Schwein', 'Mit Karotte an der Angel ist es sogar ein Fahrzeug.'),
+    pixel('Merk dir das Diamantschwert und bau es nach!', ['#1d2130', '#4fe3d8', '#1f8f89', '#8a5a2b'], ['00000011', '00000121', '00001210', '20012100', '22121000', '02210000', '03220000', '33022000'], 'Das Diamantschwert', 'Du hebst es „für später“ auf und fällst damit in Lava.'),
+    pixel('Merk dir das Herz und bau es nach!', ['#1d2130', '#e8332f', '#ffd9d6', '#9c1518'], ['01100110', '12211113', '12111113', '11111113', '01111130', '00111300', '00013000', '00000000'], 'Das Herz', 'Ein halbes Herz, drei Zombies, kein Steak. Du kennst das Gefühl.')),
+  alle('release', 'Release-Roulette', '💿', 'regler',
+    { q: 'In welchem Jahr erschien GTA V?', t: 2013, p: { min: 1990, max: 2025 }, show: '2013', note: 'Erschien für die PS3, die PS4 und die PS5. Ein Spiel, drei Generationen, einmal durchgespielt: nie.' },
+    { q: 'In welchem Jahr kam Fortnite raus?', t: 2017, p: { min: 2000, max: 2025 }, show: '2017', note: 'Sportlehrer erkennen den Jahrgang bis heute am Tanz.' },
+    { q: 'In welchem Jahr erschien „Super Mario Bros.“ in Japan?', t: 1985, p: { min: 1970, max: 2010 }, show: '1985', note: 'Seit über 40 Jahren Klempner und noch nie ein Rohr repariert.' },
+    { q: 'In welchem Jahr kam Pac-Man in die Spielhallen?', t: 1980, p: { min: 1960, max: 2005 }, show: '1980', note: 'Pillen fressen, vor Geistern fliehen, dudelnde Musik. Klingt nach Festival.' }),
   alle('mass', 'Augenmaß', '📐', 'mass',
     { q: 'Mach das Glas zu genau 70 % voll!', t: 70, p: { form: 'glas', min: 0, max: 100, unit: '%' }, show: '70 %', note: 'In Bayern hätte man das zurückgehen lassen.' },
     { q: 'Stell einen Winkel von genau 60 Grad ein!', t: 60, p: { form: 'winkel', min: 0, max: 180, unit: 'Grad' }, show: '60 Grad', note: 'Das Geodreieck liegt übrigens noch in deinem alten Mäppchen.' },

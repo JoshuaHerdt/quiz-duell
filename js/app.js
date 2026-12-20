@@ -1,7 +1,7 @@
 import { CATEGORIES, THEMEN } from './questions.js';
 import { Game, ROUND, TIMES, VALUES, gain, pickCategories } from './engine.js';
 import { ALL_VALUE } from './mitmachen.js';
-import { feld, loesung, mini } from './felder.js';
+import { feld, loesung, mini, werkbank } from './felder.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
 import { play, unlock, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm, melody } from './fx.js';
 
@@ -70,7 +70,7 @@ function drawPool() {
     b.classList.toggle('zwei', at >= 6);
     b.classList.toggle('alt', played.has(c.id));
     b.lastChild.textContent = at >= 0 ? `Board ${at < 6 ? 1 : 2}` : played.has(c.id) ? 'schon gespielt' : '';
-    b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme) || (find && !`${c.name} ${THEMEN[c.thema]}`.toLowerCase().includes(find));
+    b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme && c.auch !== theme) || (find && !`${c.name} ${THEMEN[c.thema]} ${THEMEN[c.auch] || ''}`.toLowerCase().includes(find));
     if (!b.hidden) shown++;
   }
   $('poolNone').hidden = shown > 0;
@@ -492,6 +492,8 @@ function drawCard(old) {
     if (c.img) { $('cardImg').src = c.img; $('cardImg').alt = c.img.includes('flaggen') ? 'Gesuchte Flagge' : c.img.includes('bilder/') ? 'Gesuchter Umriss' : 'Nahaufnahme'; }
     $('cardImg').classList.toggle('photo', !!c.img && !/flaggen|bilder/.test(c.img));
     $('cardImg').classList.toggle('umriss', !!c.img && c.img.includes('bilder/'));
+    $('rezept').hidden = !c.fx?.rezept;
+    $('rezept').replaceChildren(...(c.fx?.rezept ? [werkbank(c.fx)] : []));
     $('tune').hidden = !c.fx?.melodie;
     hushTune();
     if (c.fx?.melodie) setTimeout(() => { if (view?.qid === v0 && view.cur) playTune(); }, 700);

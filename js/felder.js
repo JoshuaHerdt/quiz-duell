@@ -97,6 +97,31 @@ function crowd(p) {
   return s;
 }
 
+const SIDE = 8;
+function pixelPic(pal, grid) {
+  const s = svg('svg', { viewBox: `0 0 ${SIDE} ${SIDE}`, class: 'pixelPic', 'shape-rendering': 'crispEdges' });
+  grid.forEach((c, i) => s.append(svg('rect', { x: i % SIDE, y: Math.floor(i / SIDE), width: 1, height: 1, fill: pal[c] })));
+  return s;
+}
+
+// Werkbank mit Rezept für normale Fragen
+export function werkbank({ rezept, legende }) {
+  const node = el('div', 'werkbank'), grid = el('div', 'raster'), key = el('p', 'hint');
+  for (const c of rezept.join('')) grid.append(el('span', '', legende[c]?.[0] || ''));
+  key.textContent = Object.values(legende).map((x) => x.join(' ')).join('   ');
+  node.append(grid, key);
+  return node;
+}
+
+// 3, 2, 1, dann kurz zeigen, dann weg
+function peek(stage, pic, ms, after) {
+  const big = el('b', 'drei', '3');
+  stage.replaceChildren(big);
+  const timers = [1, 2].map((i) => setTimeout(() => { big.textContent = String(3 - i); play('tick'); }, i * 700));
+  timers.push(setTimeout(() => { stage.replaceChildren(pic()); play('pick'); }, 2100), setTimeout(after, 2100 + ms));
+  return () => timers.forEach(clearTimeout);
+}
+
 // ---- Eingaben
 
 const BUILD = {
@@ -107,15 +132,43 @@ const BUILD = {
   },
 
   blitz(c, { submit }) {
-    const node = el('div', 'blitz'), stage = el('div', 'bühne'), b = numberBox(c.p.unit), big = el('b', 'drei', '3');
-    stage.append(big);
+    const node = el('div', 'blitz'), stage = el('div', 'bühne'), b = numberBox(c.p.unit);
     b.node.hidden = true;
     b.input.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
     node.append(stage, b.node);
-    const timers = [1, 2].map((i) => setTimeout(() => { big.textContent = String(3 - i); play('tick'); }, i * 700));
-    timers.push(setTimeout(() => { stage.replaceChildren(crowd(c.p)); play('pick'); }, 2100));
-    timers.push(setTimeout(() => { stage.remove(); b.node.hidden = false; b.input.focus({ preventScroll: true }); }, 2100 + c.p.ms));
-    return { node, read: b.read, stop: () => timers.forEach(clearTimeout) };
+    const stop = peek(stage, () => crowd(c.p), c.p.ms, () => { stage.remove(); b.node.hidden = false; b.input.focus({ preventScroll: true }); });
+    return { node, read: b.read, stop };
+  },
+
+  pixel(c) {
+    const node = el('div', 'bauen'), stage = el('div', 'bühne quadrat'), { pal } = c.p, v = Array(SIDE * SIDE).fill(0);
+    let color = 1, touched = false, down = false;
+    const pad = pixelPic(pal, v), tools = el('div', 'palette');
+    pad.classList.add('bauplatz');
+    const paint = (e) => {
+      const r = pad.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * SIDE), y = Math.floor((e.clientY - r.top) / r.height * SIDE);
+      if (x < 0 || y < 0 || x >= SIDE || y >= SIDE) return;
+      const i = y * SIDE + x;
+      if (v[i] === color) return;
+      v[i] = color;
+      touched = true;
+      pad.children[i].setAttribute('fill', pal[color]);
+    };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); down = true; paint(e); });
+    pad.addEventListener('pointermove', (e) => { if (down) for (const x of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) paint(x); });
+    for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, () => { down = false; });
+    const swatches = pal.map((hex, i) => {
+      const b = button('farbe1', '', () => { color = i; mark(); });
+      b.style.background = hex;
+      b.setAttribute('aria-label', i ? `Farbe ${i}` : 'Hintergrund, zum Löschen');
+      tools.append(b);
+      return b;
+    });
+    const mark = () => swatches.forEach((b, i) => b.setAttribute('aria-pressed', String(i === color)));
+    mark();
+    node.append(stage);
+    const stop = peek(stage, () => pixelPic(pal, c.p.grid), c.p.ms, () => node.replaceChildren(pad, tools));
+    return { node, read: () => (touched ? [...v] : null), stop };
   },
 
   regler(c) {
@@ -302,6 +355,7 @@ export function loesung(c, color) {
   if (c.kind === 'farbe') return logo(c.p.logo, c.t);
   if (c.kind === 'mass') return massPic(c.p.form, c.t);
   if (c.kind === 'blitz') return crowd(c.p);
+  if (c.kind === 'pixel') return pixelPic(c.p.pal, c.t);
   if (c.kind === 'reihe') {
     const l = el('ol', 'reiheLösung');
     l.append(...c.t.map((x) => el('li', '', x)));
@@ -332,6 +386,7 @@ export function mini(c, t) {
   if (!t.v) return null;
   if (c.kind === 'farbe') return logo(c.p.logo, css(t.v));
   if (c.kind === 'mass') return massPic(c.p.form, t.v);
+  if (c.kind === 'pixel') return pixelPic(c.p.pal, t.v);
   if (c.kind === 'malen') {
     const pts = t.v.flat(), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2;
     const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), f = FORMEN[c.p.shape], fw = Math.max(...f.map((p) => p[0])) - Math.min(...f.map((p) => p[0])), fh = Math.max(...f.map((p) => p[1])) - Math.min(...f.map((p) => p[1]));

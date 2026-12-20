@@ -9,9 +9,9 @@ import { KINDS, FORMEN, km, landGap, rank, shapeGap, toMap, fromMap } from '../j
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 101);
-  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 101);
-  assert.equal(CATEGORIES.filter((c) => c.all).length, 11);
+  assert.equal(CATEGORIES.length, 108);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 108);
+  assert.equal(CATEGORIES.filter((c) => c.all).length, 13);
   for (const c of CATEGORIES) {
     assert.equal(c.items.length, 4, c.name);
     assert.ok(c.name.length <= 26, c.name);
@@ -44,10 +44,10 @@ test('Bewertung verzeiht Tippfehler und ganze Sätze', () => {
   const yes = [['erdkunde', 1, 'ich glaube das ist Canbera'], ['erdkunde', 0, 'der rein'], ['promis', 2, 'fan gogh'], ['maerchen', 3, 'rumpelstilschen'],
     ['denken', 1, 'neun'], ['denken', 2, 'auf dem zweiten platz'], ['mathe', 0, 'sechsundfünfzig'], ['mathe', 3, '3.600 Sekunden'], ['mathe', 3, 'dreitausendsechshundert'],
     ['zeitreise', 2, 'neunzehnhundertzwölf'], ['sprichwort', 0, 'der frühe vogel fängt den wurm'], ['sprichwort', 1, 'wenn die katze weg ist tanzen die mäuse'],
-    ['maerchen', 1, 'Hänsel & Gretel'], ['sport', 2, '42,195'], ['denken', 0, 'jeder monat'], ['all', 1, 'Neil Amstrong'], ['emoji', 2, 'kevin allein zuhause'], ['kohle', 3, '500€'], ['deutschland', 0, 'sechzehn']];
+    ['maerchen', 1, 'Hänsel & Gretel'], ['sport', 2, '42,195'], ['denken', 0, 'jeder monat'], ['all', 1, 'Neil Amstrong'], ['emoji', 2, 'kevin allein zuhause'], ['kohle', 3, '500€'], ['deutschland', 0, 'sechzehn'], ['tanz', 0, '3/4'], ['tanz', 0, 'im 3/4-Takt'], ['tanz', 0, 'dreivierteltakt']];
   for (const [c, r, t] of yes) assert.ok(judge(find(c, r), t), `sollte richtig sein: ${t}`);
   const no = [['erdkunde', 1, 'Sydney oder Canberra'], ['deutschland', 2, '1988'], ['deutschland', 2, '1988 1989'], ['zocken', 2, '3 oder 4'], ['kohle', 0, 'Yuan'],
-    ['erdkunde', 3, 'Malta'], ['mathe', 0, '65'], ['sprichwort', 0, 'vogel'], ['zocken', 3, 'Zelda'], ['labor', 1, 'Silber'], ['sport', 1, 'Tischtennis']];
+    ['erdkunde', 3, 'Malta'], ['mathe', 0, '65'], ['sprichwort', 0, 'vogel'], ['zocken', 3, 'Zelda'], ['labor', 1, 'Silber'], ['sport', 1, 'Tischtennis'], ['tanz', 0, '4/4 Takt'], ['tanz', 1, 'Foxtrott/Discofox']];
   for (const [c, r, t] of no) assert.ok(!judge(find(c, r), t), `sollte falsch sein: ${t}`);
   assert.deepEqual(readNumbers('1.300'), [1300]);
 });

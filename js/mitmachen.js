@@ -177,6 +177,15 @@ export const KINDS = {
     off: (g) => (g ? `${g} ${g === 1 ? 'Paar' : 'Paare'} vertauscht` : 'alles richtig'),
     good: () => 1,
   },
+  // Pixelbild aus dem Gedächtnis nachbauen: Es zählen die falschen Blöcke.
+  pixel: {
+    time: 75000,
+    clean: (v, q) => (Array.isArray(v) && v.length === q.t.length && v.every((x) => Number.isInteger(x) && x >= 0 && x < q.p.pal.length) ? [...v] : null),
+    gap: (v, q) => v.filter((x, i) => x !== q.t[i]).length,
+    show: () => '',
+    off: (g) => (g ? `${g} ${g === 1 ? 'Block' : 'Blöcke'} falsch` : 'Perfekt gebaut'),
+    good: () => 6,
+  },
   ton: {
     time: 40000,
     clean: (v) => num(v, 60, 2000),

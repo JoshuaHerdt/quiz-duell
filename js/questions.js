@@ -7,7 +7,7 @@
 //   num   Zahlenantwort (tol = erlaubte Abweichung), show = angezeigte Auflösung
 //   all   Stichwortgruppen: aus jeder Gruppe muss ein Wort vorkommen
 //   big   großer Text (Emojis, Buchstabensalat), img = Bild, full = Bild zur Auflösung
-//   fx    { melodie, bpm } spielt eine Melodie
+//   fx    { melodie, bpm } spielt eine Melodie, { rezept, legende } zeigt eine Werkbank
 //   note  Spruch zur Auflösung
 //
 // Mitmach-Kategorien (all: true) sind in js/fragen/mitmachen.js erklärt.
@@ -21,18 +21,19 @@ import natur from './fragen/natur.js';
 import welt from './fragen/welt.js';
 import alltag from './fragen/alltag.js';
 import sport from './fragen/sport.js';
+import games from './fragen/games.js';
 
 export const THEMEN = {
-  alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film, Musik, Games',
-  natur: 'Natur und Technik', welt: 'Welt und Geschichte', alltag: 'Essen und Alltag', sport: 'Sport',
+  alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film und Musik', games: 'Gaming',
+  natur: 'Natur und Technik', welt: 'Welt und Geschichte', alltag: 'Essen und Alltag', sport: 'Sport und Tanz',
 };
 
 const THEMA = {
   nah: 'bild', flaggen: 'bild', emoji: 'bild', kohle: 'alltag', tiere: 'natur', labor: 'natur', all: 'natur', erdkunde: 'welt', denken: 'wort',
-  sprichwort: 'wort', promis: 'welt', mampf: 'alltag', deutschland: 'welt', zeitreise: 'welt', marken: 'alltag', koerper: 'natur', zocken: 'pop',
+  sprichwort: 'wort', promis: 'welt', mampf: 'alltag', deutschland: 'welt', zeitreise: 'welt', marken: 'alltag', koerper: 'natur', zocken: 'games',
   mukke: 'pop', maerchen: 'wort', sport: 'sport', salat: 'wort', amt: 'wort', babys: 'natur', mathe: 'wort', glotze: 'pop',
 };
 
 export const CATEGORIES = [
-  ...mitmachen, ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...natur, ...welt, ...alltag, ...sport,
+  ...mitmachen.map((c) => (['bauen', 'release'].includes(c.id) ? { ...c, auch: 'games' } : c)), ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...games, ...natur, ...welt, ...alltag, ...sport,
 ];

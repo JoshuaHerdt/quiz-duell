@@ -125,7 +125,7 @@ export function judge(question, text) {
   const given = core(raw);
   if (!given.length) return false;
   if (/^(ich )?(weiss (ich |es )?nicht|keine ahnung|ka|k a|kp)$/.test(normalize(raw))) return false;
-  if (words(raw).includes('oder') || /[/;]/.test(raw)) return false;
+  if (words(raw).includes('oder') || /[/;]/.test(raw.replace(/(\d)\/(\d)/g, '$1 $2'))) return false;
 
   if ((question.no || []).some((x) => normalize(x) === normalize(raw) || core(x).join('') === given.join(''))) return false;
 
