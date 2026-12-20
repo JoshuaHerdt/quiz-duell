@@ -32,6 +32,8 @@ let size = 4;
 let step = 100;
 let field = null;     // Eingabefeld der laufenden Mitmach-Runde
 let fieldKey = '';
+let nopeSeen = 0;
+const fieldId = () => `${view.qid}|${view.cur?.stage || 0}`;
 let hushTune = () => {};
 
 // ---------------------------------------------------------------- Fragen-Pool
@@ -503,7 +505,7 @@ function drawCard(old) {
 
   const phaseKey = `${view.phase}|${c.who}|${c.round}`, oldKey = old?.cur && old.qid === view.qid ? `${old.phase}|${old.cur.who}|${old.cur.round}` : '';
   const changed = fresh || phaseKey !== oldKey;
-  total = { answer: c.steal ? TIMES.steal : TIMES.answer, buzz: TIMES.buzz, reveal: c.all ? TIMES.revealAll : TIMES.reveal, alle: c.time }[view.phase] || 1;
+  total = { answer: c.steal ? TIMES.steal : TIMES.answer, buzz: TIMES.buzz, reveal: c.all ? c.time : TIMES.reveal, alle: c.time }[view.phase] || 1;
   card.dataset.phase = view.phase;
   card.classList.toggle('alle', !!c.all);
   card.dataset.kind = c.kind || '';
@@ -598,16 +600,27 @@ function dropField() {
 const colorOf = (id) => view.players.find((p) => p.id === id)?.color ?? 0;
 
 function drawAll(old, changed) {
-  const c = view.cur, open = view.phase === 'alle', done = c.done.includes(me), key = `${view.qid}`;
+  const c = view.cur, open = view.phase === 'alle', done = c.done.includes(me), key = fieldId();
   const box = $('feld');
   if (open && !done && fieldKey !== key) {
     dropField();
     fieldKey = key;
     submitted = '';
-    field = feld({ ...c, color: colorOf(me) }, { submit: () => sendField(true) });
+    nopeSeen = c.nope?.[me]?.n || 0;
+    const lie = store.get(sessionStorage, 'kd-luege');
+    field = feld({ ...c, color: colorOf(me), solo: view.players.length === 1 }, { submit: () => sendField(true), own: lie?.qid === view.qid ? lie.text : '' });
+    if (c.stage && old?.cur?.stage === 0) play('open');
     box.replaceChildren(field.node);
     if (field.focus) setTimeout(() => field?.focus?.(), 600);
     if (field.sound && isMuted()) toast('Dein Ton ist aus. Schalte ihn oben am Lautsprecher ein.');
+  }
+  // Der Host lehnt ab: echte Antwort als Lüge getippt oder für sich selbst gestimmt
+  const nope = c.nope?.[me];
+  if (open && field && (nope?.n || 0) > nopeSeen) {
+    nopeSeen = nope.n;
+    submitted = '';
+    play('wrong');
+    toast(nope.why === 'wahr' ? 'Das ist die echte Antwort! Denk dir eine Lüge aus.' : 'Das ist deine eigene Lüge. Nimm eine andere.');
   }
   const sent = done || submitted === key;
   box.hidden = open ? !field || (sent && !!field.self) : false;
@@ -624,13 +637,13 @@ function drawAll(old, changed) {
   if (view.phase !== 'reveal') { $('tries').replaceChildren(); return; }
   if (!changed) return;
   dropField();
-  const pic = loesung(c, colorOf);
+  const pic = loesung(c, colorOf, name, (id) => FACES[colorOf(id)]);
   box.hidden = !pic;
   box.inert = false;
   box.replaceChildren(...(pic ? [pic] : []));
   $('tries').replaceChildren(...c.tries.map((t, i) => {
-    const li = el('li', `platz c${colorOf(t.who)}${t.delta > 0 ? ' ok' : t.delta < 0 ? ' no' : ''}`), m = mini(c, t), who = el('div');
-    who.append(el('b', '', name(t.who)), el('span', '', [t.text, t.off].filter(Boolean).join(', ')));
+    const li = el('li', `platz c${colorOf(t.who)}${t.delta > 0 ? ' ok' : t.delta < 0 ? ' no' : ''}${c.kind === 'gedanke' && i && t.key && t.key === c.tries[i - 1].key ? ' gleich' : ''}`), m = mini(c, t), who = el('div');
+    who.append(el('b', '', name(t.who)), el('span', '', [t.text && c.kind === 'gedanke' ? `„${t.text}“` : t.text, t.off].filter(Boolean).join(', ')));
     li.append(m || el('span', 'face', FACES[colorOf(t.who)]), who, el('em', '', t.delta ? `${t.delta > 0 ? '+' : '−'}${Math.abs(t.delta)}` : '±0'));
     animate(li, [{ transform: 'translateX(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 250 + (c.tries.length - i) * 130 });
     return li;
@@ -641,13 +654,14 @@ function drawAll(old, changed) {
 }
 
 function sendField(tapped) {
-  if (view?.phase !== 'alle' || !field || submitted === `${view.qid}`) return;
+  if (view?.phase !== 'alle' || !field || submitted === fieldId()) return;
   const v = field.read();
   if (v === null || (tapped && field.full && !field.full())) {
     if (tapped) toast(field.full ? 'Tippe erst alle der Reihe nach an.' : 'Du hast noch nichts eingestellt. Keine Antwort kostet Punkte.');
     return;
   }
-  submitted = `${view.qid}`;
+  submitted = fieldId();
+  if (view.cur.kind === 'bluff' && !view.cur.stage) store.set(sessionStorage, 'kd-luege', { qid: view.qid, text: v });
   field.stop?.();
   document.activeElement?.blur?.();
   act({ t: 'alle', qid: view.qid, v });
@@ -848,7 +862,7 @@ function drawHost() {
       return li;
     }));
   }
-  $('hostSkip').textContent = { board: 'Nächsten Spieler dranlassen', answer: 'Frage auflösen', buzz: 'Frage auflösen', alle: 'Jetzt auswerten', reveal: 'Weiter' }[view.phase] || 'Überspringen';
+  $('hostSkip').textContent = { board: 'Nächsten Spieler dranlassen', answer: 'Frage auflösen', buzz: 'Frage auflösen', alle: view.cur?.kind === 'bluff' && !view.cur.stage ? 'Zur Abstimmung' : 'Jetzt auswerten', reveal: 'Weiter' }[view.phase] || 'Überspringen';
   $('hostSkip').disabled = view.phase === 'intro';
   $('hostEnd').textContent = view.board ? 'Spiel beenden und auswerten' : 'Direkt zu Board 2';
   $('hostEnd').disabled = !['board', 'reveal'].includes(view.phase);

@@ -2,7 +2,7 @@
 // feld(c, { submit }) baut das Eingabefeld: { node, read(), stop() }, read() = null heißt: noch nichts gemacht.
 
 import { FORMEN, KARTEN, fromMap, hslToRgb, toMap } from './mitmachen.js';
-import { readNumbers } from './judge.js';
+import { normalize, readNumbers } from './judge.js';
 import { play, drone, ping } from './fx.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -124,7 +124,34 @@ function peek(stage, pic, ms, after) {
 
 // ---- Eingaben
 
+// Freitext mit Hinweis darunter
+function textBox(placeholder, hintText, submit) {
+  const node = el('div', 'zahl text'), input = el('input');
+  Object.assign(input, { type: 'text', maxLength: 60, autocomplete: 'off', placeholder, enterKeyHint: 'send', spellcheck: false });
+  input.setAttribute('aria-label', placeholder);
+  input.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+  node.append(input, el('p', 'hint', hintText));
+  return { node, read: () => input.value.trim() || null, focus: () => input.focus({ preventScroll: true }) };
+}
+
 const BUILD = {
+  gedanke: (c, { submit }) => textBox('Dein Gedanke', c.solo ? 'Punkte gibt es, wenn viele so denken würden.' : 'Punkte gibt es, wenn jemand anderes dasselbe schreibt.', submit),
+
+  bluff(c, { submit, own }) {
+    if (!c.stage) return textBox('Deine Lüge', 'Erfinde eine Antwort, auf die alle reinfallen. Gleich wird abgestimmt.', submit);
+    const node = el('div', `wahl${c.p.opts.length > 4 ? ' viele' : ''}`), half = c.value / 2;
+    let pick = null;
+    node.append(el('p', 'hint', c.solo ? 'Was ist die Wahrheit?' : `Was ist die Wahrheit? Wer reinfällt, verliert ${half} an den Lügner.`));
+    const list = c.p.opts.map((text, i) => {
+      const b = button('chip', '', () => { pick = i; play('tick'); list.forEach((x, k) => x.classList.toggle('on', k === i)); });
+      b.append(el('i', '', String.fromCharCode(65 + i)), el('span', '', text));
+      if (own && normalize(own) === normalize(text)) { b.disabled = true; b.append(el('small', '', 'deine')); }
+      node.append(b);
+      return b;
+    });
+    return { node, read: () => pick };
+  },
+
   zahl(c, { submit }) {
     const b = numberBox(c.p.unit);
     b.input.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
@@ -351,11 +378,25 @@ export function feld(c, opts) {
 // ---- Auflösung
 
 // Großes Bild mit der richtigen Lösung, oder null
-export function loesung(c, color) {
+export function loesung(c, color, names, face) {
   if (c.kind === 'farbe') return logo(c.p.logo, c.t);
   if (c.kind === 'mass') return massPic(c.p.form, c.t);
   if (c.kind === 'blitz') return crowd(c.p);
   if (c.kind === 'pixel') return pixelPic(c.p.pal, c.t);
+  if (c.kind === 'bluff') {
+    const l = el('ul', 'lügen'), half = [...c.p.opts].map((o, i) => ({ ...o, i })).sort((a, b) => a.real - b.real);
+    half.forEach((o, k) => {
+      const li = el('li', o.real ? 'echt' : ''), votes = c.tries.filter((t) => t.v === o.i);
+      const who = el('div');
+      who.append(el('b', '', o.text), el('small', '', o.real ? 'Die Wahrheit' : o.by.length ? `Lüge von ${o.by.map(names).join(' & ')}` : 'Lüge vom Spiel'));
+      const faces = el('span', 'stimmen');
+      faces.append(...votes.map((t) => el('span', `face c${color(t.who)}`, face(t.who))));
+      li.append(who, faces);
+      li.style.animationDelay = `${0.2 + k * 0.45}s`;
+      l.append(li);
+    });
+    return l;
+  }
   if (c.kind === 'reihe') {
     const l = el('ol', 'reiheLösung');
     l.append(...c.t.map((x) => el('li', '', x)));

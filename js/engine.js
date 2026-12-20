@@ -63,6 +63,7 @@ export class Game {
     };
     if (saved) {
       this.s.players.forEach((p) => { p.online = false; p.awaySince = this.now(); });
+      this.replaceMissing();
       if (this.s.until) this.s.until = Math.max(this.s.until, this.now() + 5000);
     }
     this.buzzes = [];
@@ -72,7 +73,8 @@ export class Game {
   changed() { this.onChange(); }
   player(id) { return this.s.players.find((p) => p.id === id); }
   get turnPlayer() { return this.player(this.s.order[this.s.turn % Math.max(1, this.s.order.length)]); }
-  question(cur = this.s.cur) { return cur && this.byId.get(cur.cat).items[cur.row]; }
+  // Manche Kategorien haben mehr als vier Fragen, dann wird pro Spiel ausgelost (deck).
+  question(cur = this.s.cur) { return cur && this.byId.get(cur.cat).items[this.s.deck?.[cur.cat]?.[cur.row] ?? cur.row]; }
 
   // ---- Spieler
 
@@ -123,6 +125,19 @@ export class Game {
   // ---- Ablauf
 
   // Wunschkategorien für die nächste Runde
+  // Gespeichertes Spiel mit einer Kategorie, die es nicht mehr gibt: eine andere rückt nach.
+  replaceMissing() {
+    const s = this.s, taken = new Set(s.boards.flat());
+    for (const b of s.boards) b.forEach((id, i) => {
+      if (this.byId.has(id)) return;
+      const free = shuffle(this.categories.filter((c) => !c.all && !taken.has(c.id)), this.rng)[0].id;
+      taken.add(free);
+      b[i] = free;
+      for (const x of [s.cur, s.last]) if (x?.cat === id) x.cat = free;
+    });
+    s.picked = (s.picked || []).filter((id) => this.byId.has(id));
+  }
+
   setPicked(list) {
     if (!['lobby', 'final'].includes(this.s.phase) || !Array.isArray(list)) return;
     this.s.picked = [...new Set(list)].filter((id) => this.byId.has(id)).slice(0, ROUND);
@@ -135,6 +150,7 @@ export class Game {
     const ids = pickCategories(this.categories, played, this.rng, s.picked);
     s.picked = [];
     s.boards = [ids.slice(0, 6), ids.slice(6, 12)];
+    s.deck = Object.fromEntries(ids.filter((id) => this.byId.get(id).items.length > 4).map((id) => [id, shuffle([...this.byId.get(id).items.keys()], this.rng).slice(0, 4)]));
     s.players.forEach((p) => Object.assign(p, { score: 0, right: 0, wrong: 0, steals: 0 }));
     s.order = shuffle(s.players.map((p) => p.id), this.rng);
     s.turn = 0;
@@ -167,6 +183,10 @@ export class Game {
       Object.assign(s.cur, { who: null, all: true, subs: {}, mix: q.kind === 'reihe' ? this.mixed(q.t.length) : null });
       s.phase = 'alle';
       s.until = this.now() + KINDS[q.kind].time;
+      if (q.kind === 'bluff') {
+        Object.assign(s.cur, { stage: 0, nope: {} });
+        if (s.players.length === 1) return this.startVote(); // allein: gegen die Lügen vom Spiel
+      }
       return this.changed();
     }
     s.phase = 'answer';
@@ -192,10 +212,23 @@ export class Game {
   submit(pid, qid, v) {
     const s = this.s;
     if (s.phase !== 'alle' || qid !== s.qid || !this.player(pid) || s.cur.subs[pid] !== undefined) return;
-    const q = this.question(), clean = KINDS[q.kind].clean(v, q);
+    const q = this.question(), clean = KINDS[q.kind].clean(v, q, s.cur);
     if (clean === null) return;
+    const why = KINDS[q.kind].refuse?.(clean, q, s.cur, pid);
+    if (why) {
+      s.cur.nope[pid] = { n: (s.cur.nope[pid]?.n || 0) + 1, why };
+      return this.changed();
+    }
     s.cur.subs[pid] = clean;
     if (this.allIn()) this.settleAll(); else this.changed();
+  }
+
+  startVote() {
+    const s = this.s, c = s.cur;
+    Object.assign(c, { stage: 1, lies: c.subs, subs: {}, nope: {} });
+    c.opts = shuffle(KINDS.bluff.options(c.lies, this.question()), this.rng);
+    s.until = this.now() + KINDS.bluff.vote;
+    this.changed();
   }
 
   allIn() {
@@ -207,13 +240,23 @@ export class Game {
   // strict = Zeit um: wer nichts abgegeben hat, zählt als Letzter.
   settleAll(strict = true) {
     const s = this.s, c = s.cur, q = this.question(), k = KINDS[q.kind];
+    if (q.kind === 'bluff' && !c.stage) return this.startVote();
+    if (k.table) {
+      const all = s.players.map((p) => ({ who: p.id, v: c.subs[p.id] ?? null, here: strict && p.online })).filter((e) => e.v !== null || e.here || c.lies?.[e.who]);
+      c.tries = k.table(all, q, c.value, c).map((t) => ({ ...t, steal: false, ok: t.delta > 0 }));
+      return this.payOut();
+    }
     const list = s.players.filter((p) => c.subs[p.id] !== undefined || (strict && p.online))
       .map((p) => ({ who: p.id, gap: c.subs[p.id] === undefined ? null : k.gap(c.subs[p.id], q, c.mix) }));
     c.tries = rank(list, c.value, k.good(q)).map((e) => ({
       ...e, v: c.subs[e.who] ?? null, steal: false,
       text: e.gap === null ? '' : k.show(c.subs[e.who], q), off: e.gap === null ? 'keine Antwort' : k.off(e.gap, q),
     }));
-    for (const t of c.tries) {
+    this.payOut();
+  }
+
+  payOut() {
+    for (const t of this.s.cur.tries) {
       const p = this.player(t.who);
       p.score += t.delta;
       if (t.delta > 0) p.right++; else if (t.delta < 0) p.wrong++;
@@ -281,7 +324,7 @@ export class Game {
     const s = this.s;
     s.cur.who = null;
     s.phase = 'reveal';
-    s.until = this.now() + (s.cur.all ? TIMES.revealAll : TIMES.reveal);
+    s.until = this.now() + (s.cur.all ? KINDS[this.question().kind].reveal || TIMES.revealAll : TIMES.reveal);
     s.last = s.cur;
     this.changed();
   }
@@ -419,7 +462,7 @@ export class Game {
       cur: c && {
         col: c.col, row: c.row, value: c.value, who: c.who, steal: c.steal, round: c.round || 0, tries: tries(c),
         cat: this.byId.get(c.cat).name, q: q.q, big: q.big || '', img: q.img || '', fx: q.fx || null,
-        ...(c.all ? { all: true, kind: q.kind, time: KINDS[q.kind].time, done: Object.keys(c.subs), p: { ...q.p, ...(c.mix ? { list: c.mix.map((i) => q.t[i]) } : {}) } } : {}),
+        ...(c.all ? { all: true, kind: q.kind, stage: c.stage || 0, nope: c.nope || {}, time: s.phase === 'reveal' ? KINDS[q.kind].reveal || TIMES.revealAll : c.stage ? KINDS[q.kind].vote : KINDS[q.kind].time, done: Object.keys(c.subs), p: { ...q.p, ...(c.mix ? { list: c.mix.map((i) => q.t[i]) } : {}), ...(c.opts ? { opts: s.phase === 'reveal' ? c.opts : c.opts.map((o) => o.text) } : {}) } } : {}),
         ...(s.phase === 'reveal' ? { solution: solution(q), note: q.note || '', full: q.full || '', ...(c.all ? { t: q.t, mix: c.mix } : {}) } : {}),
       },
       last: s.last && s.phase !== 'final' ? { cat: this.byId.get(s.last.cat).name, value: s.last.value, all: !!s.last.all, solution: solution(this.question(s.last)), tries: s.last.all ? [] : tries(s.last) } : null,

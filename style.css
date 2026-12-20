@@ -369,6 +369,22 @@ dialog .btn { margin-top: 18px; }
 .farbe1[aria-pressed=true] { box-shadow: inset 0 0 0 4px #fff, 0 0 0 3px #9a5bf5; transform: scale(1.1); }
 .card.alle[data-phase=reveal] .feld > .pixelPic { width: clamp(110px, 24vh, 210px); border-radius: 8px; }
 .platz > .pixelPic { border-radius: 4px; }
+.zahl.text { width: min(540px, 100%) !important; }
+.zahl.text input[type=text] { font-size: 1.35rem; }
+.wahl { gap: 8px !important; max-width: 560px; }
+.wahl .chip { grid-template-columns: 34px 1fr auto; gap: 12px; text-align: left; line-height: 1.2; } .wahl .chip:disabled { opacity: .5; } .wahl .chip small { font-weight: 600; }
+.wahl.viele { gap: 5px !important; } .wahl.viele .chip { min-height: 42px; padding-block: 2px; font-size: 1rem; } .wahl.viele .chip i { width: 28px; height: 28px; font-size: 1.1rem; }
+@media (max-height: 760px) { .card[data-kind=bluff]:has(.viele) #cardQ { font-size: 1.15rem; } .card[data-kind=bluff]:has(.viele) .cardBody { gap: 8px; padding-block: 10px; } .card[data-kind=bluff]:has(.viele) .fertig b, .wahl.viele .hint { display: none; } .wahl.viele .chip { min-height: 36px; font-size: .92rem; } }
+@media (min-width: 761px) and (max-height: 760px) { .wahl.viele { max-width: 760px; grid-template-columns: 1fr 1fr; } }
+@media (max-height: 760px) and (max-width: 760px) { .card[data-kind=gedanke][data-phase=reveal] .solution { font-size: 1.35rem; } .card[data-kind=gedanke][data-phase=reveal] .cardBody { gap: 7px; padding-block: 8px; } .card[data-kind=gedanke] .platz { padding-block: 1px; } .card[data-kind=gedanke] .platz div { line-height: 1.2; font-size: .92rem; } .card[data-kind=bluff][data-phase=reveal] #cardQ { font-size: 1.05rem; } .card[data-kind=bluff][data-phase=reveal] .cardBody { gap: 7px; padding-block: 8px; } .card[data-kind=bluff][data-phase=reveal] .note { font-size: .88rem; line-height: 1.25; } .card[data-kind=bluff][data-phase=reveal] .platz { padding-block: 1px; } .card[data-kind=bluff][data-phase=reveal] .lügen li { padding-block: 2px; font-size: .86rem; } }
+.lügen { display: grid; gap: 6px; width: 100%; text-align: left; }
+.lügen li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 14px; border-radius: 12px; background: var(--lift); box-shadow: inset 0 0 0 1px var(--line); animation: rise .4s both; }
+.lügen li div { display: grid; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; } .lügen small { color: var(--dim); font-weight: 600; }
+.lügen .echt { background: #12402c; box-shadow: inset 0 0 0 2px var(--good); } .lügen .echt small { color: var(--good); }
+.stimmen { display: flex; flex-wrap: wrap; gap: 4px; justify-content: end; } .stimmen .face { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 45%, #05060a); box-shadow: inset 0 0 0 2px var(--c); font-size: 1.05rem; }
+.wahl .chip span, .lügen b { text-transform: uppercase; letter-spacing: .01em; } /* Kleinschreibung soll keine Lüge verraten */
+.platz.gleich { margin-top: -5px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.card[data-kind=bluff][data-phase=reveal] .solution { display: none; }
 .umriss { width: auto; max-width: 84%; height: clamp(130px, 28vh, 280px); box-shadow: none; border-radius: 0; }
 
 .card.alle[data-phase=reveal] .cardBody { grid-template-columns: minmax(0, 1fr); }
@@ -417,6 +433,8 @@ dialog .btn { margin-top: 18px; }
   .karte, .karte.europa, .karte.de { max-height: 52vh; height: auto; width: 100%; } .karte.europa, .karte.de { height: 56vh; width: auto; }
   .marke .logoPic { width: 34px; height: 34px; } .marke b { font-size: 1.5rem; }
   .logoPic { width: 74px; height: 74px; } .slider { height: 38px; } .massPic { height: 40vh; } .block { width: 50vh; }
+  .zahl.text input[type=text] { height: 56px; min-height: 0; padding-block: 6px; }
+  .wahl { max-width: none; gap: 5px !important; } .lügen { gap: 3px; } .lügen li { padding: 2px 10px; font-size: .92rem; } .stimmen .face { width: 24px; height: 24px; font-size: .85rem; }
   .reihe { grid-template-columns: 1fr 1fr; } .reihe .hint { grid-column: 1 / -1; font-size: .85rem; } .chip { min-height: 42px; font-size: 1rem; }
   .kartenFuss { min-height: 0; } .kartenFuss .btn { min-height: 34px; } .hint { font-size: .9rem; } .uhr .start { min-height: 70px; font-size: 2rem; } .jahr { font-size: 2.8rem; } .drei { font-size: 5rem; }
   .cat small { display: none; }
@@ -579,6 +597,17 @@ dialog .btn { margin-top: 18px; }
 .tight .answer { grid-template-columns: 1fr auto; gap: 8px; }
 .tight .answer input[type=text] { min-height: 50px; }
 .tight .answer .btn { min-width: 0; }
+
+/* Bluff-Auflösung: Wer worauf reingefallen ist, zeigen schon die Gesichter an den Antworten */
+@media (max-width: 760px), (max-height: 520px) {
+  .card[data-kind=bluff][data-phase=reveal] .tries { grid-template-columns: 1fr 1fr; width: 100%; gap: 5px; }
+  .card[data-kind=bluff] .platz { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; padding-right: 10px; } .card[data-kind=bluff] .platz div span { display: none; } .card[data-kind=bluff] .platz b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lügen { gap: 4px; } .lügen li { padding: 4px 10px; font-size: .95rem; } .stimmen .face { width: 26px; height: 26px; font-size: .9rem; }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .card[data-kind=bluff][data-phase=reveal] .lügen li div { display: block; } .card[data-kind=bluff][data-phase=reveal] .lügen small { margin-left: 8px; font-size: .8rem; }
+  .card[data-kind=bluff][data-phase=reveal] .lügen li { padding: 2px 10px; font-size: .86rem; } .card[data-kind=bluff][data-phase=reveal] .lügen { gap: 3px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

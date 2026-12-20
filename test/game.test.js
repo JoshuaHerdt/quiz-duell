@@ -4,16 +4,16 @@ import { existsSync } from 'node:fs';
 import { CATEGORIES, THEMEN } from '../js/questions.js';
 import { judge, solution, readNumbers } from '../js/judge.js';
 import { Game, TIMES, pickCategories } from '../js/engine.js';
-import { KINDS, FORMEN, km, landGap, rank, shapeGap, toMap, fromMap } from '../js/mitmachen.js';
+import { KINDS, FORMEN, alike, groupUp, km, landGap, rank, shapeGap, toMap, fromMap } from '../js/mitmachen.js';
 
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 108);
-  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 108);
-  assert.equal(CATEGORIES.filter((c) => c.all).length, 13);
+  assert.equal(CATEGORIES.length, 109);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 109);
+  assert.equal(CATEGORIES.filter((c) => c.all).length, 15);
   for (const c of CATEGORIES) {
-    assert.equal(c.items.length, 4, c.name);
+    assert.ok(c.all ? c.items.length >= 4 : c.items.length === 4, c.name);
     assert.ok(c.name.length <= 26, c.name);
     assert.ok(THEMEN[c.thema], c.name);
     for (const q of c.items) {
@@ -292,6 +292,7 @@ test('Automarken: alle im richtigen Land bekommen die Punkte', () => {
 test('Jede Mitmach-Frage: Lösung ist Volltreffer, Unsinn wird abgelehnt', () => {
   const perfect = { farbe: (q) => hex2hsl(q.t), reihe: (q) => q.t.map((_, i) => i), malen: (q) => [[...FORMEN[q.t], FORMEN[q.t][0]].map(([x, y]) => (q.t === 'herz' ? [50 + x * 2.4, 50 + y * 2.4] : [50 + x * 40, 50 + y * 40]))], land: (q) => ({ Schweden: [62, 15], Tschechien: [49.8, 15.5], Südkorea: [36.5, 127.9], Rumänien: [45.9, 25] }[q.show]) };
   for (const c of ALLE) for (const q of c.items) {
+    if (KINDS[q.kind].table) continue;
     const k = KINDS[q.kind], v = k.clean((perfect[q.kind] || ((x) => x.t))(q), q), mix = q.kind === 'reihe' ? q.t.map((_, i) => i) : null;
     assert.ok(v !== null, q.q);
     const gap = k.gap(v, q, mix);
@@ -334,3 +335,83 @@ test('Fragen-Pool: Wünsche kommen dran, der Rest wird ausgelost', () => {
   assert.deepEqual(g.s.boards[0].slice(0, 2), ['katze', 'farbe']);
   assert.deepEqual(g.s.picked, []);
 });
+
+test('Zwei Dumme, ein Gedanke: gleiche Antworten punkten, der Einzelgänger verliert', () => {
+  const t = KINDS.gedanke.table, q = { t: ['Handy|Smartphone', 'Schlüssel'] };
+  const run = (...v) => { const r = t(v.map((x, i) => ({ who: i, v: x, here: true })), q, 300); return v.map((_, i) => r.find((e) => e.who === i).delta); };
+  assert.deepEqual(run('Handy', 'das smartphone', 'Schlüsel', 'Schlüssel'), [300, 300, 300, 300]);
+  assert.deepEqual(run('Handy', 'Handy', 'Oma'), [300, 300, -150]);
+  assert.deepEqual(run('Handy', 'Handy', 'Oma', 'Opa'), [300, 300, 0, 0]);
+  assert.deepEqual(run('Handy', 'Oma'), [0, 0]);
+  assert.deepEqual(run('Wassermelone', 'ne Wassermelone', null), [300, 300, -150]);
+  assert.deepEqual([run('Smartphone'), run('Oma')], [[300], [-150]]);
+  for (const x of find2('gedanke')) for (const g of x.t) for (const w of g.split('|')) assert.equal(new Set(groupUp([{ v: w }, { v: g.split('|')[0] }], x.t)).size, 1, `${x.q} ${w}`);
+});
+
+test('Bluff: lügen, abstimmen, reinfallen', () => {
+  const { g, ps, wait } = setup(4, ALLE);
+  g.s.boards[0][0] = 'bluff';
+  g.s.deck = {};
+  g.pick(g.turnPlayer.id, 0, 0); // Nationaltier von Schottland
+  const id = g.s.qid, [a, b, c, d] = ps;
+  g.submit(a.id, id, 'einhorn');
+  assert.equal(g.view().cur.nope[a.id].why, 'wahr');
+  assert.equal(g.s.cur.subs[a.id], undefined);
+  g.submit(a.id, id, 'der haggis.');
+  g.submit(b.id, id, 'Der Haggis');
+  g.submit(c.id, id, 'Ein nasses Schaf');
+  wait(KINDS.bluff.time + TIMES.graceAll + 100);
+  assert.equal(g.s.cur.stage, 1);
+  const opts = g.view().cur.p.opts, at = (x) => opts.findIndex((o) => o.includes(x));
+  assert.equal(opts.length, 4);
+  assert.ok(opts.every((o) => typeof o === 'string') && !g.view().cur.solution);
+  g.submit(a.id, id, at('aggis'));
+  assert.equal(g.view().cur.nope[a.id].why, 'eigen');
+  g.submit(a.id, id, at('Einhorn'));
+  g.submit(b.id, id, at('Schaf'));
+  g.submit(c.id, id, at('aggis'));
+  g.submit(c.id, id, 99);
+  wait(KINDS.bluff.vote + TIMES.graceAll + 100);
+  assert.equal(g.s.phase, 'reveal');
+  // a: Wahrheit +300 und c reingelegt +150. b: reingefallen −150, legt c rein +150. c: reingefallen −150, legt b rein +150. d: nicht abgestimmt
+  assert.deepEqual([a, b, c, d].map((p) => p.score), [450, 0, 0, -150]);
+  const again = new Game({ categories: CATEGORIES, saved: JSON.parse(JSON.stringify(g.s)) });
+  assert.equal(again.view().cur.p.opts.filter((o) => o.real).length, 1);
+  for (const q of find2('bluff')) {
+    for (const w of q.a) assert.equal(KINDS.bluff.refuse(w, q, { stage: 0 }), 'wahr', w);
+    for (const l of q.luegen) assert.equal(KINDS.bluff.refuse(l, q, { stage: 0 }), '', l);
+    assert.equal(KINDS.bluff.options({}, q).length, 4, q.q);
+  }
+});
+
+test('Bluff allein: direkt zur Abstimmung. Überspringen kostet nichts', () => {
+  const { g, ps } = setup(1, ALLE);
+  g.s.boards[0][0] = 'bluff';
+  g.pick(ps[0].id, 0, 1);
+  assert.equal(g.s.cur.stage, 1);
+  g.skip();
+  assert.equal(g.s.phase, 'reveal');
+  assert.equal(ps[0].score, 0);
+});
+
+test('Ausgeloste Fragen: vier verschiedene pro Spiel', () => {
+  const { g } = setup(2, CATEGORIES);
+  g.backToLobby();
+  g.setPicked(['bluff', 'gedanke']);
+  g.start();
+  for (const id of ['bluff', 'gedanke']) assert.equal(new Set(g.s.deck[id]).size, 4);
+  assert.ok(alike('Das Handtuch', 'handtuch'));
+});
+
+test('Gespeichertes Spiel mit gelöschter Kategorie läuft weiter', () => {
+  const { g } = setup(2, CATEGORIES);
+  const s = JSON.parse(JSON.stringify(g.s));
+  s.boards[0][1] = 'gibtsnichtmehr';
+  s.picked = ['gibtsnichtmehr'];
+  s.last = { ...(s.last || { tries: [], value: 100, row: 0 }), cat: 'gibtsnichtmehr' };
+  const again = new Game({ categories: CATEGORIES, saved: s });
+  assert.equal(new Set(again.s.boards.flat()).size, 12);
+  assert.ok(again.view().cats.length && again.s.picked.length === 0);
+});
+
+function find2(id) { return CATEGORIES.find((c) => c.id === id).items; }

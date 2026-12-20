@@ -1,14 +1,9 @@
 // Wörter, Rätsel und Quatsch
 import { f, z, k } from './kurz.js';
 
-const rueck = 'Welches Wort liest du rückwärts?', tee = 'Ein Wort, zwei Bedeutungen. Welches?', film = 'Welcher Film ist das?', spiel = 'Welches Spiel ist das?', beruf = 'Welcher Beruf ist das?';
+const tee = 'Ein Wort, zwei Bedeutungen. Welches?', film = 'Welcher Film ist das?', spiel = 'Welches Spiel ist das?', beruf = 'Welcher Beruf ist das?';
 
 export default [
-  k('rueck', 'Rückwärtsgang', '⏪', 'wort',
-    f(rueck, 'Sarg', 'Erst wächst es drüber, dann liegt man drunter.', { big: 'GRAS', no: ['Gras'] }),
-    f(rueck, 'Leben', 'Kein Wunder, dass man manchmal nicht durchblickt.', { big: 'NEBEL', no: ['Nebel'] }),
-    f(rueck, 'Regal', 'Beides steht voll mit Zeug, das man nie wieder braucht.', { big: 'LAGER', no: ['Lager'] }),
-    f(rueck, 'Rentner', 'Von hinten wie von vorne. 500 Punkte, gern geschehen.', { big: 'RENTNER' })),
   k('teekessel', 'Teekesselchen', '🫖', 'wort',
     f(`${tee} Im Park sitzt man drauf, in der Stadt leiht sie dir Geld.`, 'Bank|die Bank', 'Auf der im Park zahlst du wenigstens keine Gebühren.'),
     f(`${tee} Die eine kann man essen, die andere leuchtet.`, 'Birne|Glühbirne', 'Bitte nicht verwechseln. Vor allem nicht beim Reinbeißen.'),

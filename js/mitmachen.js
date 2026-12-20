@@ -2,6 +2,8 @@
 // die Punkte, wer am weitesten weg ist, verliert die Hälfte. Hier steht nur die
 // Wertung (läuft beim Host), die Eingabefelder baut js/felder.js.
 
+import { judge, normalize } from './judge.js';
+
 export const ALL_VALUE = 300;
 
 export const KARTEN = {
@@ -116,7 +118,74 @@ const plainNumber = {
   good: (q) => Math.abs(q.t) * 0.15,
 };
 
+// ---- Freie Texte
+
+const satz = (v) => {
+  const t = typeof v === 'string' ? v.replace(/\s+/g, ' ').replace(/[\s.!,;]+$/, '').trim().slice(0, 60) : '';
+  return normalize(t) ? t[0].toUpperCase() + t.slice(1) : null;
+};
+// Meinen zwei Texte dasselbe? Tippfehler und Artikel sind egal.
+export const alike = (a, b) => normalize(a) === normalize(b) || judge({ a: [b] }, a) || judge({ a: [a] }, b);
+
+// Teilt Antworten in Gruppen ein. Bekannte Antworten (mit Synonymen) zuerst, dann nach Ähnlichkeit.
+export function groupUp(list, known) {
+  const keys = [];
+  return list.map(({ v }) => {
+    if (v === null) return null;
+    const exact = (x) => x.split('|').some((w) => normalize(w) === normalize(v)), near = (x) => judge({ a: x.split('|') }, v);
+    let i = known.findIndex(exact);
+    if (i < 0) i = known.findIndex(near);
+    const key = i >= 0 ? `k${i}` : keys.find((k) => k.text && alike(k.text, v))?.id ?? `f${keys.length}`;
+    if (!keys.some((k) => k.id === key)) keys.push({ id: key, text: i >= 0 ? '' : v });
+    return key;
+  });
+}
+
 export const KINDS = {
+  // Gleiche Antwort wie jemand anderes = Punkte. Allein gegen alle = Hälfte weg.
+  gedanke: {
+    time: 35000,
+    clean: (v) => satz(v),
+    table(list, q, value) {
+      const keys = groupUp(list, q.t), solo = list.length === 1;
+      const mates = keys.map((k) => (k === null ? 0 : solo ? (k[0] === 'k' ? 1 : 0) : keys.filter((x) => x === k).length - 1));
+      const alone = mates.filter((m, i) => !m && keys[i] !== null).length;
+      return list.map((e, i) => ({
+        ...e, key: keys[i], mates: mates[i], text: e.v ?? '',
+        delta: e.v === null ? (e.here ? -value / 2 : 0) : mates[i] ? value : solo || (alone === 1 && mates.some(Boolean)) ? -value / 2 : 0,
+        off: e.v === null ? 'keine Antwort' : solo ? (mates[i] ? 'denken viele' : 'denkst nur du') : mates[i] ? '' : 'ganz allein',
+      })).sort((a, b) => b.mates - a.mates || String(a.key).localeCompare(String(b.key)) || b.delta - a.delta);
+    },
+  },
+  // Erst lügen alle, dann wird abgestimmt. Wer reinfällt, zahlt an den Lügner.
+  bluff: {
+    time: 60000,
+    vote: 35000,
+    reveal: 22000,
+    clean: (v, q, c) => (c?.stage ? (Number.isInteger(v) && v >= 0 && v < c.opts.length ? v : null) : satz(v)),
+    refuse: (v, q, c, pid) => (c.stage ? (c.opts[v].by.includes(pid) ? 'eigen' : '') : judge({ a: q.a }, v) ? 'wahr' : ''),
+    options(lies, q) {
+      const opts = [{ text: q.t, by: [], real: true }];
+      for (const [pid, text] of Object.entries(lies)) {
+        const twin = opts.find((o) => !o.real && alike(o.text, text));
+        if (twin) twin.by.push(pid); else opts.push({ text, by: [pid], real: false });
+      }
+      // Mindestens vier Möglichkeiten: Den Rest lügt das Spiel dazu.
+      for (const text of q.luegen) if (opts.length < 4 && !opts.some((o) => alike(o.text, text))) opts.push({ text, by: [], real: false });
+      return opts;
+    },
+    table(list, q, value, c) {
+      const fooled = (id) => list.filter((e) => e.v !== null && e.who !== id && c.opts[e.v].by.includes(id)).length;
+      return list.map((e) => {
+        const o = e.v === null ? null : c.opts[e.v], n = fooled(e.who);
+        const own = !o ? (e.here ? -value / 2 : 0) : o.real ? value : -value / 2;
+        return {
+          ...e, fooled: n, text: '', delta: own + n * value / 2,
+          off: [!o ? (e.here ? 'nicht abgestimmt' : '') : o.real ? 'Wahrheit erkannt' : 'reingefallen', n && `${n} reingelegt`].filter(Boolean).join(', '),
+        };
+      }).sort((a, b) => b.delta - a.delta);
+    },
+  },
   zahl: { time: 35000, ...plainNumber },
   blitz: { time: 30000, ...plainNumber },
   regler: {

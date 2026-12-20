@@ -14,6 +14,7 @@
 
 import basis from './fragen/basis.js';
 import mitmachen from './fragen/mitmachen.js';
+import runde from './fragen/runde.js';
 import bild from './fragen/bild.js';
 import wort from './fragen/wort.js';
 import pop from './fragen/pop.js';
@@ -35,5 +36,6 @@ const THEMA = {
 };
 
 export const CATEGORIES = [
+  ...runde,
   ...mitmachen.map((c) => (['bauen', 'release'].includes(c.id) ? { ...c, auch: 'games' } : c)), ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...games, ...natur, ...welt, ...alltag, ...sport,
 ];
