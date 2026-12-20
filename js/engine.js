@@ -94,6 +94,15 @@ export class Game {
     this.changed();
   }
 
+  // Absichtlich gegangen: niemand muss warten, die Punkte bleiben für die Rückkehr.
+  leave(id) {
+    const s = this.s, p = this.player(id);
+    if (!p || p.host) return;
+    this.setOnline(id, false);
+    p.awaySince = this.now() - TIMES.away;
+    if (s.phase === 'answer' && s.cur.who === id) this.settle('', false);
+  }
+
   // ---- Ablauf
 
   start(played = []) {

@@ -109,7 +109,7 @@ function host({ code, name, token: tok, saved = null }) {
       resume: !!saved,
       onReady: (c) => { room.code = c; $('lobbyNet').textContent = ''; showCode(); save(); },
       onMessage: fromClient,
-      onGone: (conn) => { if (conn.pid && ![...net.conns].some((x) => x.pid === conn.pid)) game?.setOnline(conn.pid, false); },
+      onGone: (conn) => { if (net && conn.pid && ![...net.conns].some((x) => x.pid === conn.pid)) game?.setOnline(conn.pid, false); },
       onError: (t) => { $('lobbyNet').textContent = t; toast(t); },
     });
   }
@@ -124,6 +124,7 @@ function publish() {
 }
 
 function fromClient(conn, m) {
+  if (!game || !net) return; // Raum ist schon zu
   if (m.t === 'join') {
     const r = game.join({ token: String(m.token || '').slice(0, 64), name: m.name });
     if (r.error) return net.send(conn, { t: 'no', text: r.error });
@@ -142,7 +143,11 @@ function action(pid, m) {
   else if (m.t === 'answer') game.answer(pid, m.qid, m.text);
   else if (m.t === 'pass') game.pass(pid, m.qid);
   else if (m.t === 'buzz') game.buzz(pid, m.qid, m.round, m.ms);
-  else if (m.t === 'leave') { const c = [...(net?.conns || [])].find((x) => x.pid === pid); if (c) net.drop(c); }
+  else if (m.t === 'leave') {
+    const c = [...(net?.conns || [])].find((x) => x.pid === pid);
+    if (c) { c.pid = null; net.drop(c); }
+    if (game.s.phase === 'lobby') game.setOnline(pid, false); else game.leave(pid);
+  }
 }
 
 const act = (m) => (game ? action(me, m) : net?.send(m));
@@ -159,10 +164,11 @@ function connect({ code, name, token: tok }) {
   room = { role: 'client', code, token: tok, name };
   $('join').disabled = true;
   $('join').textContent = 'Verbinde …';
-  net = new ClientNet({
+  const mine = net = new ClientNet({
     code,
     hello: () => ({ t: 'join', token: tok, name }),
     onMessage: (m) => {
+      if (net !== mine) return; // schon gegangen
       if (m.t === 'you') {
         me = m.id;
         store.set(localStorage, 'kd-client', { ...room, at: Date.now() });
@@ -170,9 +176,16 @@ function connect({ code, name, token: tok }) {
         showCode();
       } else if (m.t === 'state') render(m.v);
       else if (m.t === 'no') { leave(); toast(m.text); }
+      else if (m.t === 'closed') {
+        store.del(localStorage, 'kd-client');
+        // Siegerehrung stehen lassen, sonst zurück zur Startseite
+        if (view?.phase === 'final') { net?.close(); store.del(sessionStorage, 'kd-session'); $('waitAgain').hidden = true; } else leave();
+        toast('Der Host hat den Raum geschlossen.');
+      }
       else if (m.t === 'kicked') { store.del(localStorage, 'kd-client'); leave(); toast('Der Host hat dich aus dem Raum entfernt.'); }
     },
     onStatus: (s) => {
+      if (net !== mine) return;
       $('offline').hidden = !(s === 'off' && view);
       if (s === 'missing') { leave(); toast(`Raum ${code} gibt es gerade nicht. Stimmt der Code?`); }
       if (s === 'failed') { leave(); toast('Das hat nicht geklappt. Prüf dein Internet oder versuch ein anderes WLAN.'); }
@@ -181,9 +194,10 @@ function connect({ code, name, token: tok }) {
 }
 
 function leave() {
-  if (net && !game) net.send({ t: 'leave' });
+  if (net) { if (game) net.broadcast({ t: 'closed' }); else net.send({ t: 'leave' }); }
+  if ($('exitAsk').open) $('exitAsk').close();
   const closing = net;
-  setTimeout(() => closing?.close(), 150);
+  setTimeout(() => closing?.close(), 300);
   net = null; game = null; view = null; me = null; room = null; deadline = 0;
   store.del(sessionStorage, 'kd-session');
   $('join').disabled = false;
@@ -196,11 +210,25 @@ function leave() {
 
 document.querySelectorAll('[data-leave]').forEach((b) => {
   b.onclick = () => {
-    if (game && view?.phase !== 'final' && view?.players.length > 1 && !confirm('Wenn du gehst, ist der Raum für alle zu. Wirklich verlassen?')) return;
-    if (game) store.del(localStorage, 'kd-host'); else store.del(localStorage, 'kd-client');
-    leave();
+    const alone = view?.players.length < 2, over = view?.phase === 'final', lobby = view?.phase === 'lobby';
+    if (over || (lobby && (!game || alone))) return quit();
+    $('exitText').textContent = !game ? 'Deine Punkte bleiben stehen. Solange der Raum offen ist, kannst du über die Startseite wieder einsteigen.'
+      : view.size === 1 ? 'Dein Spiel bleibt gespeichert. Über die Startseite kannst du weiterspielen.'
+        : 'Du bist der Host. Wenn du gehst, ist das Spiel für alle vorbei.';
+    $('exitStay').textContent = lobby ? 'Hierbleiben' : 'Weiterspielen';
+    $('exitTitle').textContent = lobby ? 'Raum schließen?' : 'Spiel verlassen?';
+    $('exitAsk').showModal();
   };
 });
+function quit() {
+  const running = view && !['lobby', 'final'].includes(view.phase);
+  // Mitspieler und Solo-Spiele dürfen zurückkommen
+  if (game && !(running && view.size === 1)) store.del(localStorage, 'kd-host');
+  if (!game && !running) store.del(localStorage, 'kd-client');
+  leave();
+}
+$('exitGo').onclick = quit;
+$('offlineExit').onclick = quit;
 
 // ---------------------------------------------------------------- Weiterspielen
 

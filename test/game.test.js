@@ -190,3 +190,22 @@ test('Gespeicherter Stand lässt sich fortsetzen und verrät keine Tokens', () =
   assert.equal(again.join({ token: 't1', name: '' }).player.id, ps[1].id);
   assert.ok(!JSON.stringify(again.view()).includes('"token"'));
 });
+
+test('Wer das Spiel verlässt, hält niemanden auf und behält seine Punkte', () => {
+  const { g, wait } = setup(3);
+  const p = g.turnPlayer.host ? (g.advanceTurn(), g.turnPlayer) : g.turnPlayer;
+  g.setScore(p.id, 700);
+  g.leave(p.id);
+  wait(100);
+  assert.notEqual(g.turnPlayer.id, p.id);
+  assert.equal(g.join({ token: p.token, name: p.name }).player.score, 700);
+  while (g.turnPlayer.id !== p.id) g.advanceTurn();
+  g.pick(p.id, 0, 0);
+  assert.equal(g.s.phase, 'answer');
+  g.leave(p.id);
+  assert.equal(g.s.phase, 'buzz');
+  assert.equal(g.player(p.id).score, 700);
+  const host = g.s.players.find((x) => x.host);
+  g.leave(host.id);
+  assert.equal(host.online, true);
+});

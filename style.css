@@ -126,7 +126,7 @@ input::placeholder { color: #8b91a3; font-weight: 500; }
 
 /* ---- Spiel */
 #game { min-height: 0; height: var(--vvh, 100dvh); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(8px, 1.5vh, 18px); padding-block: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom)); }
-.bar { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "where logo turn" "tools logo turn"; align-items: center; gap: 6px 20px; }
+.bar { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "where logo exit" "tools logo turn"; align-items: center; gap: 6px 20px; }
 .where { grid-area: where; display: flex; gap: 4px 16px; flex-wrap: wrap; align-self: end; }
 .barLogo { grid-area: logo; height: clamp(92px, 17vh, 168px); width: auto; margin-block: -10px -14px; filter: drop-shadow(-8px 0 20px #ff5a1f80) drop-shadow(8px 0 20px #2196ff80); }
 .tag { font-weight: 800; }
@@ -134,7 +134,9 @@ input::placeholder { color: #8b91a3; font-weight: 500; }
 .tools { grid-area: tools; align-self: start; display: flex; gap: 8px; }
 .tool { min-height: 44px; padding: 6px 14px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; }
 .tool:hover { background: var(--lift); }
-.tool.host { background: var(--text); color: var(--ink); }
+.tool.exit { grid-area: exit; justify-self: end; display: flex; align-items: center; gap: 8px; }
+.tool.exit:hover { background: #a5141f; }
+.tool.host { order: -1; background: var(--text); color: var(--ink); }
 
 .stage { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .turn { grid-area: turn; justify-self: end; padding: 6px 26px 8px; border-radius: 99px; font: 400 1.55rem/1.15 var(--show); text-transform: uppercase; letter-spacing: .02em; background: var(--panel); box-shadow: inset 0 0 0 2px var(--c); }
@@ -210,7 +212,7 @@ input::placeholder { color: #8b91a3; font-weight: 500; }
 .card[data-phase=buzz] .bigText.letters, .card[data-phase=reveal] .bigText.letters { font-size: clamp(1.8rem, 6vh, 3.2rem); }
 .card[data-phase=buzz] .flag { width: auto; max-height: 17vh; }
 .card[data-phase=reveal] .flag { width: auto; max-height: 22vh; }
-.card[data-phase=buzz]:has(.flag:not([hidden])) .buzzer { --bz: clamp(170px, 26vh, 240px); }
+.card[data-phase=buzz]:has(.flag:not([hidden])) .buzzer { --bz: clamp(160px, 24vh, 240px); }
 .card[data-phase=buzz] .buzzer { --bz: clamp(170px, 31vh, 290px); }
 .card[data-phase=reveal] #cardQ, .card[data-phase=buzz] #cardQ { font-size: clamp(1.2rem, 2.5vw, 1.75rem); max-width: 34ch; }
 .card[data-phase=reveal] .solution { font-size: clamp(2.1rem, 5.4vw, 3.6rem); line-height: 1.05; }
@@ -282,6 +284,11 @@ dialog::backdrop { background: #05060acc; }
 dialog h2 { font-size: 2.3rem; margin-bottom: 16px; }
 dialog ol { list-style: decimal; padding-left: 1.3em; display: grid; gap: 8px; margin-bottom: 14px; }
 dialog .btn { margin-top: 18px; }
+.ask { width: min(440px, calc(100% - 24px)); border-top-color: var(--ember); text-align: center; }
+.ask .row { gap: 0 12px; }
+.btn.leave { background: none; color: var(--text); box-shadow: inset 0 0 0 1px #ff6b6b; }
+.btn.leave:hover { background: #a5141f; }
+.offline .btn { margin-top: 22px; }
 
 .toast { position: fixed; z-index: 60; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translate(-50%, 160%); width: max-content; max-width: calc(100% - 32px); padding: 14px 22px; border-radius: var(--r); background: var(--text); color: var(--ink); font-weight: 700; box-shadow: 0 12px 40px #000c; transition: transform .35s cubic-bezier(.16, 1, .3, 1), visibility 0s .35s; visibility: hidden; }
 .toast.on { transform: translate(-50%, 0); visibility: visible; transition-delay: 0s; }
@@ -310,7 +317,11 @@ dialog .btn { margin-top: 18px; }
   .door { padding: 18px; gap: 14px; }
   .ticket { padding: 18px; }
   .qr { width: 150px; height: 150px; }
-  .bar { grid-template-columns: 1fr auto; grid-template-areas: "where tools" "turn turn"; }
+  .bar { grid-template-columns: 1fr auto auto; gap: 6px 8px; grid-template-areas: "where tools exit" "turn turn turn"; }
+  .tool.exit { min-width: 44px; justify-content: center; }
+  .tool.exit span { display: none; }
+  .where { line-height: 1.2; gap: 0 12px; }
+  .tools { align-self: center; }
   .barLogo { display: none; }
   .where { align-self: center; }
   .turn { justify-self: center; white-space: nowrap; font-size: clamp(1.1rem, 5.4vw, 1.55rem); }
@@ -339,6 +350,8 @@ dialog .btn { margin-top: 18px; }
   .barLogo { display: none; }
   .turn { margin-left: auto; order: 2; }
   .tools { order: 3; align-self: center; }
+  .tool.exit { order: 4; min-width: 44px; justify-content: center; }
+  .tool.exit span { display: none; }
   .player .face { display: none; }
   .player { display: flex; align-items: center; justify-content: space-between; height: auto; padding: 2px 10px; }
   .player .who, .score { padding: 0; background: none; color: var(--c); }

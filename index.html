@@ -71,6 +71,7 @@
         <button id="hostToggle" class="tool host" type="button" aria-expanded="false" aria-controls="hostMenu" hidden>Host-Menü</button>
       </div>
       <img class="barLogo" src="assets/logo.webp" alt="Quiz Duell" width="1300" height="1080">
+      <button id="exit" class="tool exit" type="button" data-leave aria-label="Spiel verlassen"><span>Verlassen</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
       <p id="turn" class="turn" aria-live="polite"></p>
     </header>
 
@@ -157,8 +158,14 @@
     <button class="btn" type="button" data-close>Verstanden</button>
   </dialog>
 
+  <dialog id="exitAsk" class="ask" aria-labelledby="exitTitle">
+    <h2 id="exitTitle">Spiel verlassen?</h2>
+    <p id="exitText"></p>
+    <div class="row"><button id="exitStay" class="btn" type="button" data-close autofocus>Weiterspielen</button><button id="exitGo" class="btn leave" type="button">Verlassen</button></div>
+  </dialog>
+
   <div id="opener" class="opener" aria-hidden="true" hidden><video src="assets/intro.mp4" muted playsinline preload="auto" width="900" height="900"></video></div>
-  <div id="offline" class="offline" hidden><p>Verbindung weg. Ich verbinde dich neu …</p></div>
+  <div id="offline" class="offline" hidden><div><p>Verbindung weg. Ich verbinde dich neu …</p><button id="offlineExit" class="btn ghost" type="button">Spiel verlassen</button></div></div>
   <div id="toast" class="toast" role="status"></div>
   <canvas id="fx" aria-hidden="true"></canvas>
 
