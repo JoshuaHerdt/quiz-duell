@@ -50,6 +50,9 @@ export function pickCategories(categories, played, rng, picked = []) {
 // Geklaute Fragen bringen nur die Hälfte.
 export const gain = (cur, steal) => (steal ? cur.value / 2 : cur.value);
 
+// Mitmach-Felder zählen alle gleich viel, außer sie werden nach unten hin schwerer (stufen).
+export const worth = (cat, row) => (cat.all && !cat.stufen ? ALL_VALUE : VALUES[row]);
+
 export class Game {
   constructor({ categories, now = () => Date.now(), rng = Math.random, onChange = () => {}, saved = null }) {
     this.byId = new Map(categories.map((c) => [c.id, c]));
@@ -150,13 +153,19 @@ export class Game {
     const ids = pickCategories(this.categories, played, this.rng, s.picked);
     s.picked = [];
     s.boards = [ids.slice(0, 6), ids.slice(6, 12)];
-    s.deck = Object.fromEntries(ids.filter((id) => this.byId.get(id).items.length > 4).map((id) => [id, shuffle([...this.byId.get(id).items.keys()], this.rng).slice(0, 4)]));
+    s.deck = Object.fromEntries(ids.filter((id) => this.byId.get(id).items.length > 4).map((id) => [id, this.draw(this.byId.get(id))]));
     s.players.forEach((p) => Object.assign(p, { score: 0, right: 0, wrong: 0, steals: 0 }));
     s.order = shuffle(s.players.map((p) => p.id), this.rng);
     s.turn = 0;
     s.last = null;
     this.openBoard(0);
     return true;
+  }
+
+  // Vier Fragen auslosen. Gestaffelte Kategorien: für jedes Feld eine aus ihrer Schwierigkeit.
+  draw({ items, stufen }) {
+    if (stufen) return VALUES.map((_, row) => row + 4 * Math.floor(this.rng() * items.length / 4));
+    return shuffle([...items.keys()], this.rng).slice(0, 4);
   }
 
   openBoard(n) {
@@ -166,7 +175,7 @@ export class Game {
 
   value(col, row) {
     const s = this.s;
-    return (this.byId.get(s.boards[s.board][col]).all ? ALL_VALUE : VALUES[row]) * (s.board + 1);
+    return worth(this.byId.get(s.boards[s.board][col]), row) * (s.board + 1);
   }
 
   pick(pid, col, row) {
@@ -180,7 +189,7 @@ export class Game {
     s.cur = { cat: s.boards[s.board][col], col, row, value: this.value(col, row), tries: [], who: pid, steal: false };
     const q = this.question();
     if (q.kind) {
-      Object.assign(s.cur, { who: null, all: true, subs: {}, mix: q.kind === 'reihe' ? this.mixed(q.t.length) : null });
+      Object.assign(s.cur, { who: null, all: true, subs: {}, at: {}, seed: Math.floor(this.rng() * 1e6) + 1, mix: q.kind === 'reihe' ? this.mixed(q.t.length) : KINDS[q.kind].mischen ? shuffle([0, 1, 2, 3], this.rng) : null });
       s.phase = 'alle';
       s.until = this.now() + KINDS[q.kind].time;
       if (q.kind === 'bluff') {
@@ -190,9 +199,11 @@ export class Game {
       return this.changed();
     }
     s.phase = 'answer';
-    s.until = this.now() + TIMES.answer;
+    s.until = this.now() + this.answerTime();
     this.changed();
   }
+
+  answerTime() { return this.byId.get(this.s.cur.cat).zeit || TIMES.answer; }
 
   answer(pid, qid, text) {
     const s = this.s;
@@ -220,6 +231,8 @@ export class Game {
       return this.changed();
     }
     s.cur.subs[pid] = clean;
+    // Wie viel Zeit war schon vorbei? Zählt, wenn frühe Antworten mehr bringen.
+    (s.cur.at ||= {})[pid] = KINDS[q.kind].time - (s.until - this.now());
     if (this.allIn()) this.settleAll(); else this.changed();
   }
 
@@ -447,6 +460,11 @@ export class Game {
     this.changed();
   }
 
+  solved(c) {
+    const q = this.question(c);
+    return q.kind && KINDS[q.kind].mischen ? `${q.show} ${'ABCD'[c.mix.indexOf(0)]}` : solution(q);
+  }
+
   // ---- Was die Geräte sehen dürfen. Die Lösung erst bei der Auflösung.
 
   view() {
@@ -457,15 +475,15 @@ export class Game {
       left: s.until ? Math.max(0, s.until - this.now()) : 0,
       turn: s.phase === 'lobby' ? null : this.turnPlayer?.id ?? null,
       players: s.players.map(({ token, awaySince, ...p }) => p),
-      cats: s.boards[s.board].map((id) => { const k = this.byId.get(id); return { name: k.name, icon: k.icon, all: !!k.all }; }),
+      cats: s.boards[s.board].map((id) => { const k = this.byId.get(id); return { name: k.name, icon: k.icon, all: !!k.all, stufen: !!k.stufen }; }),
       picked: ['lobby', 'final'].includes(s.phase) ? (s.picked || []).map((id) => this.byId.get(id).name) : [],
       cur: c && {
         col: c.col, row: c.row, value: c.value, who: c.who, steal: c.steal, round: c.round || 0, tries: tries(c),
-        cat: this.byId.get(c.cat).name, q: q.q, big: q.big || '', img: q.img || '', fx: q.fx || null,
-        ...(c.all ? { all: true, kind: q.kind, stage: c.stage || 0, nope: c.nope || {}, time: s.phase === 'reveal' ? KINDS[q.kind].reveal || TIMES.revealAll : c.stage ? KINDS[q.kind].vote : KINDS[q.kind].time, done: Object.keys(c.subs), p: { ...q.p, ...(c.mix ? { list: c.mix.map((i) => q.t[i]) } : {}), ...(c.opts ? { opts: s.phase === 'reveal' ? c.opts : c.opts.map((o) => o.text) } : {}) } } : {}),
-        ...(s.phase === 'reveal' ? { solution: solution(q), note: q.note || '', full: q.full || '', ...(c.all ? { t: q.t, mix: c.mix } : {}) } : {}),
+        cat: this.byId.get(c.cat).name, q: q.q, big: q.big || '', img: q.img || '', fx: q.fx || null, raetsel: q.raetsel || null, limit: this.answerTime(),
+        ...(c.all ? { all: true, kind: q.kind, stage: c.stage || 0, nope: c.nope || {}, time: s.phase === 'reveal' ? KINDS[q.kind].reveal || TIMES.revealAll : c.stage ? KINDS[q.kind].vote : KINDS[q.kind].time, done: Object.keys(c.subs), p: { ...q.p, ...(q.kind === 'reihe' ? { list: c.mix.map((i) => q.t[i]) } : {}), ...(KINDS[q.kind].mischen ? { opts: c.mix.map((i) => q.p.opts[i]) } : {}), seed: c.seed, ...(c.opts ? { opts: s.phase === 'reveal' ? c.opts : c.opts.map((o) => o.text) } : {}) } } : {}),
+        ...(s.phase === 'reveal' ? { solution: this.solved(c), note: q.note || '', def: q.def || '', weg: q.weg || '', full: q.full || '', ...(c.all ? { t: q.t, mix: c.mix } : {}) } : {}),
       },
-      last: s.last && s.phase !== 'final' ? { cat: this.byId.get(s.last.cat).name, value: s.last.value, all: !!s.last.all, solution: solution(this.question(s.last)), tries: s.last.all ? [] : tries(s.last) } : null,
+      last: s.last && s.phase !== 'final' ? { cat: this.byId.get(s.last.cat).name, value: s.last.value, all: !!s.last.all, solution: this.solved(s.last), tries: s.last.all ? [] : tries(s.last) } : null,
     };
   }
 }

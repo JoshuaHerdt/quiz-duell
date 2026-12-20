@@ -1,7 +1,6 @@
 import { CATEGORIES, THEMEN } from './questions.js';
-import { Game, ROUND, TIMES, VALUES, gain, pickCategories } from './engine.js';
-import { ALL_VALUE } from './mitmachen.js';
-import { feld, loesung, mini, werkbank } from './felder.js';
+import { Game, ROUND, TIMES, VALUES, gain, pickCategories, worth as baseWorth } from './engine.js';
+import { feld, geheimfach, loesung, mini, werkbank } from './felder.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
 import { play, unlock, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm, melody } from './fx.js';
 
@@ -413,7 +412,7 @@ function drawBoard(old) {
     b.dataset.key = key;
     b.replaceChildren(...view.cats.map((c, col) => {
       const d = el('div', 'col');
-      const head = el('h3', c.all ? 'cat alle' : 'cat'), worth = (row) => (c.all ? ALL_VALUE : VALUES[row]) * (view.board + 1);
+      const head = el('h3', c.all ? 'cat alle' : 'cat'), worth = (row) => baseWorth(c, row) * (view.board + 1);
       head.append(el('span', 'ico', c.icon), el('span', '', c.name));
       if (c.all) head.append(el('small', '', 'Alle spielen mit'));
       d.append(head, ...VALUES.map((_, row) => {
@@ -494,7 +493,8 @@ function drawCard(old) {
     if (c.img) { $('cardImg').src = c.img; $('cardImg').alt = c.img.includes('flaggen') ? 'Gesuchte Flagge' : c.img.includes('bilder/') ? 'Gesuchter Umriss' : 'Nahaufnahme'; }
     $('cardImg').classList.toggle('photo', !!c.img && !/flaggen|bilder/.test(c.img));
     $('cardImg').classList.toggle('umriss', !!c.img && c.img.includes('bilder/'));
-    $('rezept').hidden = !c.fx?.rezept;
+    $('rezept').hidden = !c.fx?.rezept && !c.raetsel;
+    tippStufe = -1;
     $('rezept').replaceChildren(...(c.fx?.rezept ? [werkbank(c.fx)] : []));
     $('tune').hidden = !c.fx?.melodie;
     hushTune();
@@ -505,10 +505,12 @@ function drawCard(old) {
 
   const phaseKey = `${view.phase}|${c.who}|${c.round}`, oldKey = old?.cur && old.qid === view.qid ? `${old.phase}|${old.cur.who}|${old.cur.round}` : '';
   const changed = fresh || phaseKey !== oldKey;
-  total = { answer: c.steal ? TIMES.steal : TIMES.answer, buzz: TIMES.buzz, reveal: c.all ? c.time : TIMES.reveal, alle: c.time }[view.phase] || 1;
+  total = { answer: c.steal ? TIMES.steal : c.limit || TIMES.answer, buzz: TIMES.buzz, reveal: c.all ? c.time : TIMES.reveal, alle: c.time }[view.phase] || 1;
   card.dataset.phase = view.phase;
   card.classList.toggle('alle', !!c.all);
   card.dataset.kind = c.kind || '';
+
+  drawTipps();
 
   const answering = view.phase === 'answer', my = answering && c.who === me;
   $('answerForm').hidden = !my;
@@ -569,6 +571,7 @@ function drawCard(old) {
   if (rev) {
     if (c.full && changed) { $('cardImg').src = c.full; animate($('cardImg'), [{ transform: 'scale(2.4)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
     $('solution').textContent = c.solution;
+    if (c.def && changed) { const [a, b] = c.q.split(c.def); $('cardQ').replaceChildren(a, el('mark', '', c.def), b); }
     $('note').textContent = c.note;
     $('next').hidden = !game;
     hushTune();
@@ -578,6 +581,19 @@ function drawCard(old) {
       if (!c.all && !c.tries.some((t) => t.ok)) play('tick');
     }
   }
+}
+
+// „Satz mit Geheimfach“: Tipps kommen nach 15 und 30 Sekunden, beim Klauen sind alle da.
+let tippStufe = -1;
+function drawTipps() {
+  const c = view?.cur;
+  if (!c?.raetsel) return;
+  const rev = view.phase === 'reveal', past = c.limit - (deadline - performance.now());
+  const n = rev ? 3 : view.phase === 'buzz' || c.steal ? 2 : past > 30000 ? 2 : past > 15000 ? 1 : 0;
+  if (n === tippStufe) return;
+  if (tippStufe >= 0 && !rev) play('join');
+  tippStufe = n;
+  $('rezept').replaceChildren(geheimfach(c.raetsel, n, rev ? c.solution.toUpperCase() : '', rev ? c.weg : ''));
 }
 
 const playTune = () => {
@@ -608,7 +624,7 @@ function drawAll(old, changed) {
     submitted = '';
     nopeSeen = c.nope?.[me]?.n || 0;
     const lie = store.get(sessionStorage, 'kd-luege');
-    field = feld({ ...c, color: colorOf(me), solo: view.players.length === 1 }, { submit: () => sendField(true), own: lie?.qid === view.qid ? lie.text : '' });
+    field = feld({ ...c, color: colorOf(me), solo: view.players.length === 1 }, { submit: () => sendField(true), left: () => deadline - performance.now(), own: lie?.qid === view.qid ? lie.text : '' });
     if (c.stage && old?.cur?.stage === 0) play('open');
     box.replaceChildren(field.node);
     if (field.focus) setTimeout(() => field?.focus?.(), 600);
@@ -643,7 +659,7 @@ function drawAll(old, changed) {
   box.replaceChildren(...(pic ? [pic] : []));
   $('tries').replaceChildren(...c.tries.map((t, i) => {
     const li = el('li', `platz c${colorOf(t.who)}${t.delta > 0 ? ' ok' : t.delta < 0 ? ' no' : ''}${c.kind === 'gedanke' && i && t.key && t.key === c.tries[i - 1].key ? ' gleich' : ''}`), m = mini(c, t), who = el('div');
-    who.append(el('b', '', name(t.who)), el('span', '', [t.text && c.kind === 'gedanke' ? `„${t.text}“` : t.text, t.off].filter(Boolean).join(', ')));
+    who.append(el('b', '', name(t.who)), el('span', '', [t.text && ['gedanke', 'tee'].includes(c.kind) ? `„${t.text}“` : t.text, t.off].filter(Boolean).join(', ')));
     li.append(m || el('span', 'face', FACES[colorOf(t.who)]), who, el('em', '', t.delta ? `${t.delta > 0 ? '+' : '−'}${Math.abs(t.delta)}` : '±0'));
     animate(li, [{ transform: 'translateX(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 250 + (c.tries.length - i) * 130 });
     return li;
@@ -788,6 +804,7 @@ let lastSec = -1;
   $('clockBar').style.transform = `scaleX(${Math.min(1, left / total)})`;
   if (sec === lastSec) return;
   lastSec = sec;
+  drawTipps();
   $('clockNum').textContent = view.phase === 'reveal' ? '' : String(sec);
   const hot = view.phase !== 'reveal' && sec <= 5;
   $('card').classList.toggle('hot', hot);

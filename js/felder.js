@@ -1,9 +1,10 @@
 // Eingabefelder und Auflösungsbilder der Mitmach-Runden.
 // feld(c, { submit }) baut das Eingabefeld: { node, read(), stop() }, read() = null heißt: noch nichts gemacht.
 
-import { FORMEN, KARTEN, fromMap, hslToRgb, toMap } from './mitmachen.js';
+import { DANEBEN, FORMEN, KARTEN, TEE, fromMap, hslToRgb, toMap } from './mitmachen.js';
+import { BLICK, SCHRAEG, flachBild, klotzBild, netzBild, wuerfelBild } from './raum.js';
 import { normalize, readNumbers } from './judge.js';
-import { play, drone, ping } from './fx.js';
+import { play, drone, ping, calm } from './fx.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const svg = (tag, attrs = {}, ...kids) => {
@@ -104,6 +105,53 @@ function pixelPic(pal, grid) {
   return s;
 }
 
+// ---- 3D-Bilder aus js/raum.js
+
+function raumPic({ view, html }, cls) {
+  const s = svg('svg', { viewBox: view, class: cls });
+  s.innerHTML = html;
+  return s;
+}
+const vorlage = (c) => raumPic(c.kind === 'netz' ? netzBild(c.p) : klotzBild(c.p.bau, SCHRAEG, { boden: !!c.p.blick }), 'raumPic');
+const moeglich = (c, opt) => raumPic(c.kind === 'netz' ? wuerfelBild(c.p, opt) : c.p.blick ? flachBild(opt) : klotzBild(opt), 'raumOpt');
+
+// Auflösung in Bewegung: Das Netz faltet sich, die Figur dreht sich. Läuft, solange das Bild zu sehen ist.
+function raumFilm(c) {
+  const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2), ziel = BLICK[c.p.blick];
+  const at = (ms) => {
+    if (c.kind === 'netz') return netzBild(c.p, ease(clamp((ms - 500) / 2200, 0, 1)), Math.max(0, ms - 3100) / 22);
+    if (!ziel) return klotzBild(c.p.bau, { yaw: SCHRAEG.yaw + ms / 20, pitch: 24 + 14 * Math.sin(ms / 1700) }, { fest: true });
+    // hin, stehen bleiben, zurück
+    const r = ms % 7600, t = ease(r < 4600 ? clamp((r - 700) / 1700, 0, 1) : clamp((7100 - r) / 1700, 0, 1));
+    return klotzBild(c.p.bau, { yaw: SCHRAEG.yaw + (ziel.yaw - SCHRAEG.yaw) * t, pitch: SCHRAEG.pitch + (ziel.pitch - SCHRAEG.pitch) * t }, { boden: true, fest: true });
+  };
+  const s = raumPic(at(calm.matches ? 3000 : 0), 'raumPic film');
+  if (calm.matches) return s;
+  const t0 = performance.now();
+  const step = (t) => {
+    if (t - t0 > 500 && !s.isConnected) return;
+    const f = at(Math.max(0, t - t0));
+    s.setAttribute('viewBox', f.view);
+    s.innerHTML = f.html;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  return s;
+}
+
+// Kästchen für den „Satz mit Geheimfach“. stufe = wie viele Tipps schon zu sehen sind.
+export function geheimfach({ tipps, laenge }, stufe, loesung, weg) {
+  const node = el('div', 'fach'), row = el('div', 'kästchen'), text = loesung || (stufe > 1 ? tipps[1].at(-1) : '');
+  row.style.setProperty('--len', laenge);
+  for (let i = 0; i < laenge; i++) row.append(el('span', text[i] ? 'voll' : '', text[i] || ''));
+  row.setAttribute('aria-label', `${laenge} Buchstaben`);
+  const p = el('p', 'hint');
+  if (weg) weg.split('*').forEach((x, i) => p.append(i % 2 ? el('b', '', x) : x));
+  else p.textContent = stufe ? tipps[0] : 'Ein Teil vom Satz beschreibt das Wort, der andere versteckt es.';
+  node.append(row, p);
+  return node;
+}
+
 // Werkbank mit Rezept für normale Fragen
 export function werkbank({ rezept, legende }) {
   const node = el('div', 'werkbank'), grid = el('div', 'raster'), key = el('p', 'hint');
@@ -134,7 +182,103 @@ function textBox(placeholder, hintText, submit) {
   return { node, read: () => input.value.trim() || null, focus: () => input.focus({ preventScroll: true }) };
 }
 
+// Fünf Dinge fallen in zufälliger Spalte. Alle bekommen dieselbe Reihenfolge (seed).
+const KORB = 0.8; // Höhe der Körbe im Feld
+const FENSTER = 200; // so viele ms zu früh oder zu spät zählt noch als gefangen
+function fangen(c, { submit }) {
+  const { e: ding, dur, seed } = c.p, node = el('div', 'fang'), bahn = el('div', 'bahn'), was = el('b', 'fangText'), punkte = el('div', 'fangPunkte'), werte = [];
+  let s = seed || 1, raf = 0, timer = 0, los = false, flug = null, letzte = -1;
+  const rnd = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+  rnd(); rnd();
+  const plan = Array.from({ length: 5 }, () => { let x; do x = Math.floor(rnd() * 3); while (x === letzte && rnd() < 0.6); letzte = x; return { x, warte: 450 + rnd() * 1300 }; });
+  const spalten = [0, 1, 2].map(() => { const d = el('div', 'spalte'); d.append(el('span', 'korb', '🧺')); bahn.append(d); return d; });
+  const dots = plan.map(() => { const i = el('i'); punkte.append(i); return i; });
+  const start = button('btn big', 'Start', () => {});
+  bahn.append(was, start);
+  node.append(bahn, punkte, el('p', 'hint', 'Tippe in die richtige Spalte, genau wenn es im Korb ankommt. Nur ein Versuch pro Stück.'));
+  const sag = (text, gut) => { was.textContent = text; was.className = `fangText ${gut ? 'gut' : 'schlecht'}`; was.style.animation = 'none'; void was.offsetWidth; was.style.animation = ''; };
+  const next = () => {
+    if (werte.length === 5) { timer = setTimeout(submit, 900); return; }
+    const p = plan[werte.length];
+    timer = setTimeout(() => {
+      const item = el('span', 'ding', ding);
+      spalten[p.x].append(item);
+      flug = { x: p.x, item, t0: performance.now() };
+      fall();
+    }, p.warte);
+  };
+  const fall = () => {
+    if (!flug) return;
+    // Wird im Fallen schneller, bei t = 1 ist es genau am Korb.
+    const t = (performance.now() - flug.t0) / dur, y = (0.35 * t + 0.65 * t * t) * KORB;
+    flug.item.style.transform = `translate(-50%, ${y * bahn.clientHeight}px) translateY(-50%) rotate(${t * 220 * (flug.x - 0.9)}deg)`;
+    if ((t - 1) * dur > FENSTER) return fertig(null, 'Zu spät!');
+    raf = requestAnimationFrame(fall);
+  };
+  const fertig = (wert, text) => {
+    cancelAnimationFrame(raf);
+    const { item, x } = flug, ok = wert !== null;
+    flug = null;
+    dots[werte.length].className = !ok ? 'weg' : Math.abs(wert) < 50 ? 'top' : 'ok';
+    werte.push(wert);
+    sag(text, ok);
+    play(ok ? 'catch' : 'crash');
+    if (ok) { item.classList.add('drin'); spalten[x].firstChild.classList.add('hüpf'); setTimeout(() => spalten[x].firstChild.classList.remove('hüpf'), 260); } else { item.textContent = '💥'; item.classList.add('platt'); }
+    setTimeout(() => item.remove(), 480);
+    next();
+  };
+  const tipp = (x) => {
+    if (!flug) return;
+    const d = Math.round(performance.now() - flug.t0 - dur);
+    if (x !== flug.x) fertig(null, 'Falscher Korb!');
+    else if (Math.abs(d) > FENSTER) fertig(null, 'Viel zu früh!');
+    else fertig(d, Math.abs(d) < 20 ? 'Perfekt!' : `${Math.abs(d)} ms zu ${d < 0 ? 'früh' : 'spät'}`);
+  };
+  const go = () => { if (los) return; los = true; start.remove(); play('open'); sag('Achtung …', true); next(); };
+  start.onclick = go;
+  bahn.addEventListener('pointerdown', (e) => { if (!los || !e.isPrimary) return; e.preventDefault(); const r = bahn.getBoundingClientRect(); tipp(clamp(Math.floor((e.clientX - r.left) / r.width * 3), 0, 2)); });
+  const key = (e) => { const x = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 1, ArrowRight: 2, 1: 0, 2: 1, 3: 2 }[e.key]; if (x === undefined || !los || e.repeat) return; e.preventDefault(); tipp(x); };
+  addEventListener('keydown', key);
+  // Zeit um: Was noch nicht gefallen ist, zählt als verpasst.
+  return { node, self: true, read: () => (los ? [...werte, ...Array(5 - werte.length).fill(null)] : null), stop: () => { cancelAnimationFrame(raf); clearTimeout(timer); flug = null; removeEventListener('keydown', key); } };
+}
+
+function aussuchen(c) {
+  const node = el('div', 'raum'), row = el('div', 'raumWahl');
+  let pick = null;
+  const list = c.p.opts.map((opt, i) => {
+    const b = button('raumKarte', '', () => { pick = i; play('tick'); list.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i))); });
+    b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', `Möglichkeit ${'ABCD'[i]}`);
+    b.append(el('i', '', 'ABCD'[i]), moeglich(c, opt));
+    row.append(b);
+    return b;
+  });
+  node.append(vorlage(c), row);
+  return { node, read: () => pick };
+}
+
 const BUILD = {
+  fang: fangen,
+  netz: aussuchen,
+  figur: aussuchen,
+
+  tee(c, { submit, left }) {
+    const b = textBox('Dein Teekesselchen', '', submit), node = el('div', 'tee'), liste = el('ul', 'teeTipps'), wert = b.node.lastChild;
+    let n = -1;
+    const draw = () => {
+      const s = TEE.stufe(c.time - left());
+      if (s <= n) return;
+      if (n >= 0) play('join');
+      while (n < s) { n++; const li = el('li', n % 2 ? 'zwei' : 'eins'); li.append(el('b', '', n % 2 ? '2' : '1'), el('span', '', c.p.tipps[n])); liste.append(li); }
+      wert.textContent = `Jetzt richtig: +${TEE.wert(c.value, s)}. Falsch: −${c.value / 2}. Du hast nur einen Versuch.`;
+    };
+    draw();
+    const timer = setInterval(draw, 150);
+    node.append(liste, b.node);
+    return { ...b, node, stop: () => clearInterval(timer) };
+  },
+
   gedanke: (c, { submit }) => textBox('Dein Gedanke', c.solo ? 'Punkte gibt es, wenn viele so denken würden.' : 'Punkte gibt es, wenn jemand anderes dasselbe schreibt.', submit),
 
   bluff(c, { submit, own }) {
@@ -379,6 +523,22 @@ export function feld(c, opts) {
 
 // Großes Bild mit der richtigen Lösung, oder null
 export function loesung(c, color, names, face) {
+  if (c.kind === 'netz' || c.kind === 'figur') {
+    const node = el('div', 'raum'), row = el('div', 'raumWahl');
+    c.p.opts.forEach((opt, i) => {
+      const d = el('div', `raumKarte${c.mix[i] === 0 ? ' echt' : ''}`), faces = el('span', 'stimmen');
+      faces.append(...c.tries.filter((t) => t.v === i).map((t) => el('span', `face c${color(t.who)}`, face(t.who))));
+      d.append(el('i', '', 'ABCD'[i]), moeglich(c, opt), faces);
+      row.append(d);
+    });
+    node.append(raumFilm(c), row);
+    return node;
+  }
+  if (c.kind === 'tee') {
+    const l = el('ul', 'teeTipps');
+    [0, 2, 1, 3].forEach((i) => { const li = el('li', i % 2 ? 'zwei' : 'eins'); li.append(el('b', '', i % 2 ? '2' : '1'), el('span', '', c.p.tipps[i])); l.append(li); });
+    return l;
+  }
   if (c.kind === 'farbe') return logo(c.p.logo, c.t);
   if (c.kind === 'mass') return massPic(c.p.form, c.t);
   if (c.kind === 'blitz') return crowd(c.p);
@@ -425,6 +585,11 @@ export function loesung(c, color, names, face) {
 // Kleines Bild neben der Antwort eines Spielers
 export function mini(c, t) {
   if (!t.v) return null;
+  if (c.kind === 'fang') {
+    const s = svg('svg', { viewBox: '0 0 46 46' });
+    t.v.forEach((x, i) => s.append(svg('rect', { x: 2 + i * 9, y: x === null ? 34 : 4 + Math.abs(x) / DANEBEN * 30, width: 6, height: x === null ? 8 : 38 - Math.abs(x) / DANEBEN * 30, rx: 2, fill: x === null ? '#ff6b6b' : Math.abs(x) < 50 ? '#45e39a' : '#ffc53d' })));
+    return s;
+  }
   if (c.kind === 'farbe') return logo(c.p.logo, css(t.v));
   if (c.kind === 'mass') return massPic(c.p.form, t.v);
   if (c.kind === 'pixel') return pixelPic(c.p.pal, t.v);

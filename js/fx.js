@@ -52,6 +52,8 @@ const SOUNDS = {
   deal: () => { for (let i = 0; i < 10; i++) tone(500 + i * 70, i * 0.07, 0.05, { type: 'sine', vol: 0.16 }); },
   slam: () => { tone(95, 0, 0.5, { type: 'sine', vol: 0.9, to: 38 }); tone(1800, 0, 0.06, { type: 'square', vol: 0.08 }); },
   impact: () => { tone(70, 0, 1.1, { type: 'sine', vol: 1, to: 28 }); tone(140, 0, 0.5, { type: 'sawtooth', vol: 0.35, to: 40 }); [1400, 2100, 2800].forEach((f, i) => tone(f, i * 0.05, 0.5, { type: 'sine', vol: 0.09, to: f / 2 })); },
+  catch: () => { tone(740, 0, 0.09, { vol: 0.35 }); tone(1180, 0.06, 0.14, { vol: 0.35 }); },
+  crash: () => { [1900, 2600, 3300].forEach((f, i) => tone(f, i * 0.03, 0.12, { type: 'square', vol: 0.1, to: f / 3 })); tone(120, 0, 0.2, { type: 'sine', vol: 0.7, to: 50 }); },
   join: () => { tone(660, 0, 0.1, { vol: 0.3 }); tone(990, 0.09, 0.16, { vol: 0.3 }); },
   win: () => [[523, 0], [523, 0.14], [523, 0.28], [698, 0.42], [880, 0.7], [784, 0.95], [1047, 1.15]].forEach(([f, t]) => { tone(f, t, 0.36, { type: 'square', vol: 0.2 }); tone(f / 2, t, 0.36, { vol: 0.3 }); }),
 };

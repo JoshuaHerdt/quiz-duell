@@ -10,7 +10,7 @@
 //   fx    { melodie, bpm } spielt eine Melodie, { rezept, legende } zeigt eine Werkbank
 //   note  Spruch zur Auflösung
 //
-// Mitmach-Kategorien (all: true) sind in js/fragen/mitmachen.js erklärt.
+// Mitmach-Kategorien (all: true) sind in js/fragen/mitmachen.js erklärt, gestaffelte (stufen: true) in js/fragen/helena.js.
 
 import basis from './fragen/basis.js';
 import mitmachen from './fragen/mitmachen.js';
@@ -23,9 +23,10 @@ import welt from './fragen/welt.js';
 import alltag from './fragen/alltag.js';
 import sport from './fragen/sport.js';
 import games from './fragen/games.js';
+import helena from './fragen/helena.js';
 
 export const THEMEN = {
-  alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film und Musik', games: 'Gaming',
+  helena: 'Helena´s Vorschläge', alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film und Musik', games: 'Gaming',
   natur: 'Natur und Technik', welt: 'Welt und Geschichte', alltag: 'Essen und Alltag', sport: 'Sport und Tanz',
 };
 
@@ -36,6 +37,6 @@ const THEMA = {
 };
 
 export const CATEGORIES = [
-  ...runde,
+  ...helena, ...runde,
   ...mitmachen.map((c) => (['bauen', 'release'].includes(c.id) ? { ...c, auch: 'games' } : c)), ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...games, ...natur, ...welt, ...alltag, ...sport,
 ];

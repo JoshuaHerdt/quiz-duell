@@ -141,7 +141,43 @@ export function groupUp(list, known) {
   });
 }
 
+// Vier Bilder zur Auswahl, gemischt wird in engine.js. mix[v] = 0 ist das richtige.
+const auswahl = {
+  time: 50000,
+  mischen: true,
+  clean: (v) => (Number.isInteger(v) && v >= 0 && v < 4 ? v : null),
+  table: (list, q, value, c) => list.map((e) => {
+    const ok = e.v !== null && c.mix[e.v] === 0;
+    return { ...e, text: '', delta: ok ? value : e.v === null && !e.here ? 0 : -value / 2, off: e.v === null ? 'keine Antwort' : `${'ABCD'[e.v]} ${ok ? 'stimmt' : 'ist falsch'}` };
+  }).sort((a, b) => b.delta - a.delta),
+};
+
+// Teekesselchen: alle 9 Sekunden kommt ein Hinweis dazu und es gibt ein Viertel weniger.
+export const TEE = { takt: 9000, stufe: (ms) => Math.max(0, Math.min(3, Math.floor(ms / 9000))), wert: (value, stufe) => value * (4 - stufe) / 4 };
+
+export const DANEBEN = 300; // verpasst zählt beim Fangen wie 300 ms daneben
+
 export const KINDS = {
+  netz: auswahl,
+  figur: auswahl,
+  // Fünf Dinge fallen, Antwort = Abstand zum richtigen Moment in ms, null = verpasst
+  fang: {
+    time: 50000,
+    clean: (v) => (Array.isArray(v) && v.length === 5 && v.every((x) => x === null || Number.isFinite(x)) ? v.map((x) => (x === null ? null : Math.round(num(x, -DANEBEN, DANEBEN)))) : null),
+    gap: (v) => Math.round(v.reduce((s, x) => s + (x === null ? DANEBEN : Math.abs(x)), 0) / v.length),
+    show: (v) => { const n = v.filter((x) => x !== null).length; return `${n} von 5`; },
+    off: (g) => (g ? `${g} ms daneben` : 'Volltreffer'),
+    good: () => 90,
+  },
+  // Wer früher richtig liegt, bekommt mehr. Nur ein Versuch.
+  tee: {
+    time: 42000,
+    clean: (v) => satz(v),
+    table: (list, q, value, c) => list.map((e) => {
+      const ok = e.v !== null && judge({ a: q.t }, e.v), n = TEE.stufe((c.at?.[e.who] ?? 0) - 400);
+      return { ...e, text: e.v ?? '', delta: ok ? TEE.wert(value, n) : e.v === null && !e.here ? 0 : -value / 2, off: e.v === null ? 'keine Antwort' : ok ? `${n + 1} ${n ? 'Hinweise' : 'Hinweis'}` : 'falsch' };
+    }).sort((a, b) => b.delta - a.delta || (c.at?.[a.who] ?? 0) - (c.at?.[b.who] ?? 0)),
+  },
   // Gleiche Antwort wie jemand anderes = Punkte. Allein gegen alle = Hälfte weg.
   gedanke: {
     time: 35000,

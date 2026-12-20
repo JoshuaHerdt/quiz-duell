@@ -6,15 +6,16 @@ Online-Quiz für 1 bis 6 Leute im Browser. Raum öffnen, Code oder QR teilen, je
 - Antworten werden eingetippt und automatisch bewertet, Tippfehler sind erlaubt
 - Falsch oder keine Antwort kostet 50 %, danach haben die anderen 7 Sekunden zum Buzzern
 - Klauen zählt halb: richtig +50 %, falsch −50 %
-- Fragen-Pool mit 109 Kategorien: bis zu 12 aussuchen, auslosen lassen oder beides mischen
-- 15 Mitmach-Kategorien, bei denen alle gleichzeitig spielen (Schätzen, Logo-Farbe mischen, Pin auf der Karte, Stoppuhr, Pixelbilder nachbauen, Zeichnen und mehr): Der Beste bekommt 300 Punkte, der Schlechteste verliert die Hälfte, bei allen anderen passiert nichts
+- Fragen-Pool mit 115 Kategorien: bis zu 12 aussuchen, auslosen lassen oder beides mischen
+- 20 Mitmach-Kategorien, bei denen alle gleichzeitig spielen (Schätzen, Logo-Farbe mischen, Pin auf der Karte, Stoppuhr, Pixelbilder nachbauen, Zeichnen und mehr): Der Beste bekommt 300 Punkte, der Schlechteste verliert die Hälfte, bei allen anderen passiert nichts
 - „Zwei Dumme, ein Gedanke“: Punkte für alle, die dasselbe schreiben wie jemand anderes
 - „Lüg mich an!“: Alle erfinden eine falsche Antwort, dann wird abgestimmt. Die Wahrheit bringt die vollen Punkte, jeder Reingefallene bringt dem Lügner die Hälfte
+- „Helena´s Vorschläge“: fallende Sachen im richtigen Moment fangen, Flächennetze im Kopf falten, Bauklötze von der anderen Seite erkennen, Hauptstädte auf der Karte treffen, Teekesselchen auf Zeit und Sätze, in denen das Lösungswort versteckt ist. Hier zählen die Felder 100 bis 500 und werden nach unten hin schwerer
 - Der Host spielt mit und kann im Host-Menü Punkte und Bewertungen ändern
 
 ## Eigene Fragen
 
-Die Fragen liegen nach Themen sortiert in [`js/fragen/`](js/fragen), das Format ist in [`js/questions.js`](js/questions.js) erklärt. Die Mitmach-Kategorien stehen in [`js/fragen/mitmachen.js`](js/fragen/mitmachen.js) und [`js/fragen/runde.js`](js/fragen/runde.js) (dort dürfen es mehr als 4 Fragen sein, dann wird ausgelost), ihre Wertung in [`js/mitmachen.js`](js/mitmachen.js). Es braucht mindestens 12 Kategorien mit je 4 Fragen.
+Die Fragen liegen nach Themen sortiert in [`js/fragen/`](js/fragen), das Format ist in [`js/questions.js`](js/questions.js) erklärt. Die Mitmach-Kategorien stehen in [`js/fragen/mitmachen.js`](js/fragen/mitmachen.js) und [`js/fragen/runde.js`](js/fragen/runde.js) (dort dürfen es mehr als 4 Fragen sein, dann wird ausgelost), ihre Wertung in [`js/mitmachen.js`](js/mitmachen.js). Gestaffelte Kategorien stehen in [`js/fragen/helena.js`](js/fragen/helena.js), die 3D-Bilder rechnet [`js/raum.js`](js/raum.js). Es braucht mindestens 12 Kategorien mit je 4 Fragen.
 
 ## Lokal starten
 
