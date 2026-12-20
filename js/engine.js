@@ -147,20 +147,14 @@ export class Game {
     this.settle(clean, judge(this.question(), clean));
   }
 
-  pass(pid, qid) {
-    const s = this.s;
-    if (s.phase !== 'answer' || qid !== s.qid || s.cur.who !== pid) return;
-    // Wer gebuzzert hat, muss liefern. Wer regulär dran ist, darf straffrei passen.
-    this.settle('', false);
-  }
-
   settle(text, ok) {
     const s = this.s, c = s.cur, p = this.player(c.who);
-    const delta = ok ? c.value : (text || c.steal) ? -c.value / 2 : 0;
+    // Keine Antwort zählt wie eine falsche.
+    const delta = ok ? c.value : -c.value / 2;
     c.tries.push({ who: c.who, text, ok, delta, steal: c.steal });
     if (p) {
       p.score += delta;
-      if (ok) { p.right++; if (c.steal) p.steals++; } else if (delta) p.wrong++;
+      if (ok) { p.right++; if (c.steal) p.steals++; } else p.wrong++;
     }
     if (ok) this.reveal(); else this.openBuzzer();
   }

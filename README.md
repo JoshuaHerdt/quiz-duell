@@ -4,7 +4,7 @@ Online-Quiz für 1 bis 6 Leute im Browser. Raum öffnen, Code oder QR teilen, je
 
 - Zwei Boards mit je 6 Kategorien (100, 200, 300, 500 Punkte), Board 2 zählt doppelt
 - Antworten werden eingetippt und automatisch bewertet, Tippfehler sind erlaubt
-- Falsch kostet 50 %, danach haben die anderen 7 Sekunden zum Buzzern
+- Falsch oder keine Antwort kostet 50 %, danach haben die anderen 7 Sekunden zum Buzzern
 - Der Host spielt mit und kann im Host-Menü Punkte und Bewertungen ändern
 
 ## Eigene Fragen

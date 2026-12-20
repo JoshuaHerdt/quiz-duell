@@ -89,25 +89,26 @@ test('Richtig gibt volle Punkte, falsch kostet 50 %, Klau gibt volle Punkte', ()
   assert.notEqual(g.turnPlayer, a);
 });
 
-test('Passen ist straffrei, nach 7 Sekunden ist der Buzzer zu', () => {
+test('Keine Antwort kostet die Hälfte, nach 7 Sekunden ist der Buzzer zu', () => {
   const { g, others, wait } = setup(2);
   const a = g.turnPlayer, [b] = others();
   g.pick(a.id, 1, 1);
-  g.pass(a.id, g.s.qid);
-  assert.equal(a.score, 0);
+  wait(TIMES.answer + TIMES.grace + 100);
+  assert.equal(a.score, -100);
+  assert.equal(a.wrong, 1);
   assert.equal(g.s.phase, 'buzz');
-  wait(6900);
+  wait(6700);
   assert.equal(g.s.phase, 'buzz');
-  wait(700);
+  wait(1000);
   assert.equal(g.s.phase, 'reveal');
   g.next();
   g.pick(b.id, 1, 2);
   wait(TIMES.answer + TIMES.grace + 100);
   assert.equal(g.s.phase, 'buzz');
-  assert.equal(b.score, 0);
+  assert.equal(b.score, -150);
   g.buzz(a.id, g.s.qid, 1, 500);
   wait(TIMES.steal + TIMES.grace + 100);
-  assert.equal(a.score, -150, 'buzzern und nichts sagen kostet 50 %');
+  assert.equal(a.score, -250, 'buzzern und nichts sagen kostet 50 %');
 });
 
 test('Host kann Bewertungen umdrehen', () => {
@@ -204,7 +205,7 @@ test('Wer das Spiel verlässt, hält niemanden auf und behält seine Punkte', ()
   assert.equal(g.s.phase, 'answer');
   g.leave(p.id);
   assert.equal(g.s.phase, 'buzz');
-  assert.equal(g.player(p.id).score, 700);
+  assert.equal(g.player(p.id).score, 650, 'mitten in der Antwort gehen zählt als falsch');
   const host = g.s.players.find((x) => x.host);
   g.leave(host.id);
   assert.equal(host.online, true);

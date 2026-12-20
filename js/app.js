@@ -141,7 +141,6 @@ function fromClient(conn, m) {
 function action(pid, m) {
   if (m.t === 'pick') game.pick(pid, m.col, m.row);
   else if (m.t === 'answer') game.answer(pid, m.qid, m.text);
-  else if (m.t === 'pass') game.pass(pid, m.qid);
   else if (m.t === 'buzz') game.buzz(pid, m.qid, m.round, m.ms);
   else if (m.t === 'leave') {
     const c = [...(net?.conns || [])].find((x) => x.pid === pid);
@@ -212,7 +211,7 @@ document.querySelectorAll('[data-leave]').forEach((b) => {
   b.onclick = () => {
     const alone = view?.players.length < 2, over = view?.phase === 'final', lobby = view?.phase === 'lobby';
     if (over || (lobby && (!game || alone))) return quit();
-    $('exitText').textContent = !game ? 'Deine Punkte bleiben stehen. Solange der Raum offen ist, kannst du über die Startseite wieder einsteigen.'
+    $('exitText').textContent = !game && view.cur?.who === me ? 'Du bist gerade am Antworten. Gehst du jetzt, zählt das als falsch und kostet die Hälfte.' : !game ? 'Deine Punkte bleiben stehen. Solange der Raum offen ist, kannst du über die Startseite wieder einsteigen.'
       : view.size === 1 ? 'Dein Spiel bleibt gespeichert. Über die Startseite kannst du weiterspielen.'
         : 'Du bist der Host. Wenn du gehst, ist das Spiel für alle vorbei.';
     $('exitStay').textContent = lobby ? 'Hierbleiben' : 'Weiterspielen';
@@ -424,7 +423,6 @@ function drawCard(old) {
     $('answer').value = '';
     $('answer').disabled = false;
     submitted = '';
-    $('pass').hidden = c.steal;
     $('answer').placeholder = c.steal ? 'Schnell, deine Antwort!' : 'Deine Antwort';
     $('answer').focus({ preventScroll: true });
   }
@@ -449,7 +447,7 @@ function drawCard(old) {
   // Bisherige Versuche
   $('tries').replaceChildren(...c.tries.map((t) => {
     const p = view.players.find((x) => x.id === t.who), li = el('li', `try c${p?.color ?? 0} ${t.ok ? 'ok' : 'no'}`);
-    li.append(el('b', '', p?.name ?? 'Jemand'), el('span', '', t.text ? `„${t.text}“` : t.steal ? 'gebuzzert, aber keine Antwort' : 'passt'), el('em', '', t.delta ? `${t.delta > 0 ? '+' : '−'}${Math.abs(t.delta)}` : '±0'));
+    li.append(el('b', '', p?.name ?? 'Jemand'), el('span', '', t.text ? `„${t.text}“` : t.steal ? 'gebuzzert, aber keine Antwort' : 'keine Antwort'), el('em', '', t.delta ? `${t.delta > 0 ? '+' : '−'}${Math.abs(t.delta)}` : '±0'));
     return li;
   }));
   const before = old?.cur && old.qid === view.qid ? old.cur.tries.length : 0;
@@ -540,15 +538,15 @@ function drawFinal() {
 
 // ---------------------------------------------------------------- Eingaben
 
-$('answerForm').onsubmit = (e) => { e.preventDefault(); submit(); };
-function submit() {
+$('answerForm').onsubmit = (e) => { e.preventDefault(); submit(true); };
+function submit(tapped = false) {
   const text = $('answer').value.trim(), key = `${view.qid}|${view.cur?.round}`;
-  if (!text || submitted === key) return;
+  if (submitted === key) return;
+  if (!text) return tapped && toast('Da steht noch nichts. Ohne Antwort verlierst du die Hälfte.');
   submitted = key;
   $('answer').disabled = true;
   act({ t: 'answer', qid: view.qid, text });
 }
-$('pass').onclick = () => act({ t: 'pass', qid: view.qid });
 $('next').onclick = () => game?.next();
 
 function pressBuzz() {
