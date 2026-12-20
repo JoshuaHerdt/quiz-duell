@@ -31,7 +31,7 @@ export default [
     f('Wer wird „King of Pop“ genannt?', 'Michael Jackson|Jackson', 'Lief vorwärts und rückwärts gleichzeitig.', { no: ['Elvis'] }),
     f('Wer ist der „King of Rock ’n’ Roll“?', 'Elvis Presley|Elvis|Presley', 'Lebt angeblich noch. Vermutlich in einer Tankstelle in Memphis.'),
     f('Aus welcher Stadt kamen die Beatles?', 'Liverpool', 'Vorher haben sie auf der Reeperbahn geübt. Wie so viele.'),
-    f('Welcher Rapper heißt eigentlich Marshall Mathers?', 'Eminem|Slim Shady', 'M und M. Wie die Schokolinsen. Ja, wirklich daher.')),
+    f('Welcher Rapper heißt eigentlich Marshall Mathers?', 'Eminem|Slim Shady', 'Von seinen Initialen: M und M. Die Schokolinsen waren unschuldig.')),
   k('pixel', 'Pixel und Panik', '👾', 'games',
     f('Wie heißt der Bruder von Super Mario?', 'Luigi', 'Größer, grüner und trotzdem immer nur Spieler 2.'),
     f('Wie heißt der schnelle blaue Igel von Sega?', 'Sonic|Sonic the Hedgehog', 'Echte Igel schaffen etwa 7 km/h. Nur bergab mehr.'),

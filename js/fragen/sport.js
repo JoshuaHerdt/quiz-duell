@@ -8,7 +8,7 @@ export default [
     z('Wie viele Minuten dauert ein Fußballspiel ohne Verlängerung?', 90, '90 Minuten', 'Plus Nachspielzeit, plus Videobeweis, plus Diskussion in der Kneipe.'),
     f('Welcher Verein ist deutscher Rekordmeister?', 'FC Bayern München|Bayern München|Bayern|FC Bayern', 'Die einen jubeln, die anderen schalten um.', { no: ['Borussia Dortmund'] }),
     f('Wer schoss Deutschland 2014 im Finale zum Weltmeister?', 'Mario Götze|Götze|Goetze', 'Mach ihn! Er macht ihn!', { no: ['Müller', 'Klose', 'Schürrle'] }),
-    f('Wie viele Punkte bekommt man in der Bundesliga für einen Sieg?', '3|drei|3 Punkte', 'Hier bekommst du 500 dafür. Guter Wechselkurs.')),
+    f('Wie viele Punkte bekommt man in der Bundesliga für einen Sieg?', '3|drei|3 Punkte', 'Hier gibt es ein bisschen mehr. Guter Wechselkurs.')),
   k('olympia', 'Dabei sein ist alles', '🥇', 'sport',
     f('Welche Medaille bekommt man für den zweiten Platz?', 'Silber|Silbermedaille|silberne', 'Und ein Lächeln, das wehtut.', { no: ['Bronze', 'Gold'] }),
     z('Aus wie vielen Ringen besteht das Olympia-Logo?', 5, '5 Ringe', 'Audi hat nur vier. Sparmaßnahme.'),

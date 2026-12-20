@@ -50,6 +50,6 @@ export default [
   k('technik', 'Aus- und wieder an', '🖥️', 'natur',
     f('Welche Firma hat einen angebissenen Apfel als Logo?', 'Apple', 'Ladekabel separat erhältlich. Der Rest vom Apfel auch.'),
     f('Wofür steht „www“?', 'World Wide Web|World Wide Webb|weltweites Netz', 'Beim Sprechen dauert die Abkürzung länger als das Wort.'),
-    z('Wie viele Bit hat ein Byte?', 8, '8 Bit', 'Darum ist dein Internet auch immer acht mal langsamer als gedacht.'),
+    z('Wie viele Bit hat ein Byte?', 8, '8 Bit', 'Darum ist dein Internet auch immer achtmal langsamer als gedacht.'),
     f('Welches Tier wurde 1947 aus einem Computer gezogen und als „Bug“ ins Logbuch geklebt?', 'Motte|eine Motte|Nachtfalter|Falter', 'Das Logbuch samt Motte liegt heute im Museum.', { no: ['Käfer', 'Wanze'] })),
 ];

@@ -333,14 +333,11 @@ dialog .btn { margin-top: 18px; }
 .lineT { fill: none; stroke: var(--text); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .mark { stroke: var(--ember); stroke-width: 7; stroke-linecap: round; }
 .fillK { fill: #9a5bf599; } .beer { fill: #ffb52e; } .dough { fill: #e9b44c; stroke: #a8691b; stroke-width: 5; } .salami { fill: #c6362c; } .slice { fill: #10121ad9; stroke: var(--text); stroke-width: 3; stroke-linejoin: round; }
-.karte { display: block; width: 100%; max-height: 46vh; border-radius: 12px; box-shadow: 0 0 0 1px #ffffff33; touch-action: none; cursor: crosshair; }
-.karte.europa, .karte.de { width: auto; height: 46vh; max-width: 100%; }
-.kartenFuss { display: flex !important; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px !important; min-height: 40px; }
 .marke { display: flex !important; align-items: center; justify-content: center; gap: 18px !important; }
 .marke .logoPic { width: clamp(48px, 10vh, 84px); height: clamp(48px, 10vh, 84px); }
 .marke b { font: 400 clamp(2rem, 5vw, 3.2rem)/1 var(--show); text-transform: uppercase; }
 .pin path { fill: var(--c, var(--ember)); stroke: #05060a; stroke-width: 2; } .pin circle { fill: #05060a; }
-.ziel { fill: var(--good); stroke: #05060a; stroke-width: .5; } .stern { fill: var(--good); stroke: #05060a; } .weg { stroke: #ffffffa6; fill: none; }
+.stern { fill: var(--good); stroke: #05060a; } .weg { stroke: #ffffffa6; fill: none; }
 .uhr .start { min-width: min(300px, 80%); min-height: 92px; font-size: 2.6rem; background: var(--good); box-shadow: none; touch-action: none; }
 .uhr .start.läuft { background: var(--bad); }
 .reihe { max-width: 440px; gap: 8px !important; }
@@ -394,7 +391,6 @@ dialog .btn { margin-top: 18px; }
 .card.alle[data-phase=reveal] .label { display: none; }
 .card.alle[data-phase=reveal] .solution { font-size: clamp(1.7rem, 4vw, 2.6rem); }
 .card.alle[data-phase=reveal] .feld { width: 100%; }
-.card.alle[data-phase=reveal] .karte { max-height: 36vh; width: 100%; height: auto; } .card.alle[data-phase=reveal] :is(.karte.de, .karte.europa) { width: auto; height: 36vh; }
 .card.alle[data-phase=reveal] .massPic { height: clamp(90px, 18vh, 150px); } .card.alle[data-phase=reveal] .logoPic { width: clamp(70px, 14vh, 120px); height: clamp(70px, 14vh, 120px); }
 .card.alle[data-phase=reveal] .crowd { max-height: 24vh; }
 .card.alle .tries { display: grid; gap: 6px; width: min(520px, 100%); }
@@ -430,13 +426,12 @@ dialog .btn { margin-top: 18px; }
   .card.alle:not([data-phase=reveal]) :is(#cardQ, #abgeben, #fertig) { grid-column: 1; }
   .card.alle #cardQ { font-size: 1.15rem; } #abgeben { min-height: 46px; min-width: 0; }
   .fertig .face { width: 30px; height: 30px; font-size: 1rem; } .fertig b { margin: 0; font-size: .95rem; }
-  .karte, .karte.europa, .karte.de { max-height: 52vh; height: auto; width: 100%; } .karte.europa, .karte.de { height: 56vh; width: auto; }
   .marke .logoPic { width: 34px; height: 34px; } .marke b { font-size: 1.5rem; }
   .logoPic { width: 74px; height: 74px; } .slider { height: 38px; } .massPic { height: 40vh; } .block { width: 50vh; }
   .zahl.text input[type=text] { height: 56px; min-height: 0; padding-block: 6px; }
   .wahl { max-width: none; gap: 5px !important; } .lügen { gap: 3px; } .lügen li { padding: 2px 10px; font-size: .92rem; } .stimmen .face { width: 24px; height: 24px; font-size: .85rem; }
   .reihe { grid-template-columns: 1fr 1fr; } .reihe .hint { grid-column: 1 / -1; font-size: .85rem; } .chip { min-height: 42px; font-size: 1rem; }
-  .kartenFuss { min-height: 0; } .kartenFuss .btn { min-height: 34px; } .hint { font-size: .9rem; } .uhr .start { min-height: 70px; font-size: 2rem; } .jahr { font-size: 2.8rem; } .drei { font-size: 5rem; }
+  .hint { font-size: .9rem; } .uhr .start { min-height: 70px; font-size: 2rem; } .jahr { font-size: 2.8rem; } .drei { font-size: 5rem; }
   .cat small { display: none; }
   .bühne, .crowd { max-height: 58vh; } .bühne.quadrat, .bauplatz { width: 52vh; } .farbe1 { width: 40px; height: 40px; } .raster { --z: 40px; padding: 6px; }
   .card:has(#rezept:not([hidden])) .cardBody { grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; }
@@ -494,7 +489,7 @@ dialog .btn { margin-top: 18px; }
   .card.alle[data-phase=reveal] .cardBody { gap: 5px; padding-block: 6px; }
   .card.alle[data-phase=reveal] .solution { font-size: 1.4rem; } .card.alle[data-phase=reveal] .note { font-size: .9rem; line-height: 1.25; }
   .card.alle[data-phase=reveal] .btn { min-height: 38px; margin: 0; padding-block: 4px; }
-  .card.alle[data-phase=reveal] :is(.karte, .crowd, .massPic) { max-height: 44vh; } .card.alle[data-phase=reveal] :is(.karte.de, .karte.europa) { height: 44vh; }
+  .card.alle[data-phase=reveal] :is(.crowd, .massPic) { max-height: 44vh; }
   .card.alle .tries { gap: 4px; } .platz { padding-block: 1px; gap: 8px; } .platz > svg { width: 32px !important; height: 32px !important; } .platz .face { font-size: 1.2rem; } .platz em { font-size: 1.2rem; }
   .card.alle[data-phase=reveal]:not(:has(.feld:not([hidden]))) .tries { grid-template-columns: 1fr 1fr; width: 100%; }
 }
@@ -598,21 +593,38 @@ dialog .btn { margin-top: 18px; }
 .tight .answer input[type=text] { min-height: 50px; }
 .tight .answer .btn { min-width: 0; }
 
+/* ---- Karte */
+.card:is([data-kind=karte], [data-kind=land]) .feld { width: min(860px, 100%); }
+.kartenFeld { gap: 8px !important; }
+.atlas { position: relative; width: 100%; height: clamp(210px, 46vh, 440px); border-radius: 14px; overflow: hidden; background: radial-gradient(120% 120% at 50% 30%, #123056, #081428); box-shadow: 0 0 0 1px #ffffff33; }
+.karte { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.karte path { vector-effect: non-scaling-stroke; } .karte :is(.weg, .stern, .pin path) { vector-effect: none; }
+.gitter { fill: none; stroke: #8fc4ff1c; stroke-width: 1; }
+.l0 { fill: #4a78b8; } .l1 { fill: #5b68b5; } .l2 { fill: #3d8f9e; } .l3 { fill: #7764b0; } .l4 { fill: #5f93c4; } .l5 { fill: #8ba8ea; }
+.ufer { fill: none; stroke: #b9dcff8c; stroke-width: 1; } .grenze { fill: none; stroke: #0a1730; stroke-width: 1.1; stroke-linejoin: round; }
+.ziel { fill: var(--good); stroke: #05060a; stroke-width: 1; } .ortsname { font-weight: 800; fill: #fff; stroke: #05060a; paint-order: stroke; stroke-linejoin: round; }
+.kLeiste { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; }
+.kZoom { width: 46px; height: 46px; border-radius: 12px; background: #f4f5fa; color: var(--ink); font: 800 1.7rem/1 Figtree, sans-serif; box-shadow: 0 3px 12px #0009; } .kZoom:disabled { opacity: .35; }
+.kGanz { position: absolute; left: 10px; top: 10px; min-height: 46px; padding: 6px 16px; border-radius: 12px; background: #f4f5fa; color: var(--ink); font-weight: 800; box-shadow: 0 3px 12px #0009; }
+.atlas.welt { height: clamp(210px, 41vh, 350px); } .marke + .atlas { height: clamp(190px, 33vh, 330px); }
+.card.alle[data-phase=reveal] .atlas { height: clamp(150px, 40vh, 380px); }
+.card[data-phase=reveal] :is(.kZoom, .kGanz) { min-height: 36px; height: 36px; } .card[data-phase=reveal] .kZoom { width: 36px; font-size: 1.35rem; } .card[data-phase=reveal] .kGanz { padding: 2px 11px; font-size: .88rem; }
+@media (max-width: 760px) {
+  .atlas { height: clamp(200px, 42vh, 380px); } .atlas.welt { height: clamp(190px, 34vh, 300px); } .marke + .atlas { height: clamp(180px, 30vh, 270px); }
+  .card.alle[data-phase=reveal] .atlas { height: 23.5vh; } .card[data-phase=reveal] .kLeiste { display: none; } .card[data-phase=reveal] .kGanz { left: 6px; top: 6px; } .card[data-phase=reveal] .kGanz span { display: none; }
+  .card:is([data-kind=karte], [data-kind=land]) .platz { font-size: .9rem; padding-block: 2px; } .card:is([data-kind=karte], [data-kind=land]) .platz b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 8.5em; }
+}
+
 /* ---- Helena´s Vorschläge */
 .poolThemes [data-t=helena] { box-shadow: inset 0 0 0 2px var(--ember); }
-.fang { gap: 8px !important; }
-.bahn { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; height: clamp(260px, 52vh, 460px); overflow: hidden; border-radius: 14px; background: linear-gradient(#14304f, #0a1420 70%, #1d1a12); box-shadow: inset 0 0 0 1px var(--line); touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.spalte { position: relative; } .spalte + .spalte { box-shadow: inset 1px 0 0 #ffffff26; }
-.korb { position: absolute; left: 50%; top: 80%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; box-shadow: 0 0 0 3px #ffffff8c, 0 0 24px #ffffff2e; background: #05060a80; font-size: 2.7rem; line-height: 1; opacity: .8; }
-.korb.hüpf { box-shadow: 0 0 0 4px var(--good), 0 0 34px var(--good); opacity: 1; }
-.ding { position: absolute; left: 50%; top: 0; transform: translate(-50%, -200px); font-size: 3.1rem; line-height: 1; z-index: 2; will-change: transform; pointer-events: none; }
-.ding.drin { opacity: 0; transition: opacity .3s .12s; } .ding.platt { transition: opacity .3s .15s; opacity: 0; }
-.fangText { position: absolute; left: 0; right: 0; top: 34%; z-index: 3; text-align: center; font: 400 2.1rem/1 var(--show); text-transform: uppercase; text-shadow: 0 2px 12px #000; pointer-events: none; animation: rise .22s both; }
-.fangText.gut { color: var(--good); } .fangText.schlecht { color: var(--bad); }
-.bahn .btn { position: absolute; left: 50%; top: 42%; translate: -50% -50%; z-index: 4; min-width: 190px; min-height: 76px; font-size: 2rem; background: var(--good); }
-.fangPunkte { display: flex; justify-content: center; gap: 10px; } .fangPunkte i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffff59; }
-.fangPunkte .top { background: var(--good); box-shadow: none; } .fangPunkte .ok { background: #ffc53d; box-shadow: none; } .fangPunkte .weg { background: var(--bad); box-shadow: none; }
-.card[data-kind=fang]:not([data-phase=reveal]) .cardBody { gap: 8px; padding-block: 10px; }
+.duell { gap: 10px !important; }
+.ampel { display: grid; place-content: center; justify-items: center; gap: 8px; width: 100%; height: clamp(230px, 46vh, 420px); border-radius: 20px; background: #1d202c; box-shadow: inset 0 0 0 3px #ffffff2e; touch-action: none; -webkit-touch-callout: none; }
+.ampel b { font: 400 clamp(3.4rem, 13vw, 6.5rem)/.95 var(--show); text-transform: uppercase; font-variant-numeric: tabular-nums; } .ampel span { font-weight: 700; font-size: 1.1rem; }
+.ampel[data-stand=zahl] { background: #7a4b00; } .ampel[data-stand=zahl] b { font-size: clamp(7rem, 26vw, 11rem); }
+.ampel[data-stand=warte] { background: #b3201b; } .ampel[data-stand=gruen] { background: #19d37c; color: var(--ink); box-shadow: inset 0 0 0 8px #fff; }
+.ampel[data-stand=gut] { background: #0f3f2a; } .ampel[data-stand=gut] b { color: var(--good); text-transform: none; } .ampel[data-stand=schlecht] { background: #431417; } .ampel[data-stand=schlecht] b { color: var(--bad); }
+.duellRunden { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; } .duellRunden span { padding: 8px 4px; border-radius: 10px; text-align: center; font-weight: 800; color: var(--dim); background: var(--lift); box-shadow: inset 0 0 0 1px var(--line); }
+.duellRunden .dran { color: var(--text); box-shadow: inset 0 0 0 2px #fff; } .duellRunden .gut { color: var(--good); } .duellRunden .schlecht { color: var(--bad); }
 
 .raumPic { display: block; width: 100%; height: clamp(130px, 28vh, 300px); } .raumPic text, .raumOpt text { user-select: none; -webkit-user-select: none; }
 .raumWahl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
@@ -630,14 +642,6 @@ dialog .btn { margin-top: 18px; }
 .teeTipps li { display: grid; grid-template-columns: 32px 1fr; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 4px 14px 14px 14px; background: color-mix(in srgb, var(--t) 24%, #0d0f16); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 70%, #0d0f16); font-weight: 700; line-height: 1.25; animation: rise .35s both; }
 .teeTipps .eins { --t: var(--ember); } .teeTipps .zwei { --t: var(--ice); }
 .teeTipps b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--t); color: var(--ink); font: 400 1.25rem/1 var(--show); }
-
-.fach { display: grid; justify-items: center; gap: 10px; width: 100%; } .fach .hint { color: var(--text); } .fach .hint b { color: var(--good); }
-.kästchen { display: flex; justify-content: center; gap: 5px; width: 100%; }
-.kästchen span { display: grid; place-items: center; flex: 0 1 46px; min-width: 0; aspect-ratio: 5 / 6; border-radius: 7px; background: #05060a; box-shadow: inset 0 0 0 2px #ffffff47; font: 400 clamp(1rem, calc(88vw / var(--len) * .62), 1.9rem)/1 var(--show); text-transform: uppercase; }
-.kästchen .voll { background: #12402c; box-shadow: inset 0 0 0 2px var(--good); color: var(--good); }
-#cardQ mark { background: none; color: var(--good); box-shadow: inset 0 -.14em 0 var(--good); }
-#rezept { width: min(680px, 100%); } .card[data-phase=reveal]:has(.fach) :is(.solution, .label) { display: none; }
-.card[data-phase=buzz] .fach .hint { display: none; } .card:is([data-phase=buzz], [data-phase=reveal]) .kästchen span { flex-basis: 36px; }
 @media (max-width: 760px) {
   .raumWahl { gap: 8px; } .card:not([data-phase=reveal]) .raumWahl { grid-template-columns: 1fr 1fr; } .card:not([data-phase=reveal]) .raumOpt { height: clamp(74px, 12.5vh, 120px); } .raumPic { height: clamp(130px, 25vh, 240px); }
   .card.alle[data-phase=reveal] .raum .raumPic { height: clamp(90px, 18vh, 170px); } .card.alle[data-phase=reveal] .raumOpt { height: 52px; } .raumKarte .stimmen .face { width: 22px; height: 22px; font-size: .8rem; }
@@ -645,42 +649,34 @@ dialog .btn { margin-top: 18px; }
   .card[data-kind=tee][data-phase=reveal] .teeTipps { gap: 4px; } .card[data-kind=tee][data-phase=reveal] .teeTipps li { font-size: .86rem; padding-block: 3px; }
 }
 .tight .tee .teeTipps { min-height: 0; gap: 4px; } .tight .teeTipps li { padding-block: 2px; font-size: .88rem; line-height: 1.15; } .tight .teeTipps b { width: 22px; height: 22px; font-size: 1rem; } .tight .tee { gap: 6px !important; } .tight .tee .hint { font-size: .85rem; min-height: 0; }
-.tight .fach { gap: 5px; } .tight .kästchen span { flex-basis: 30px; } .tight .fach .hint { font-size: .9rem; }
+.tight .tee .zahl { order: -1; } .tight .card[data-kind=tee] :is(.fertig, .tee .hint) { display: none; }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .card.alle .feld > .raum { grid-template-columns: 1fr 1.25fr; align-items: center; } .raumPic { height: 54vh; } .card:not([data-phase=reveal]) .raumWahl { grid-template-columns: 1fr 1fr; gap: 6px; } .card:not([data-phase=reveal]) .raumOpt { height: 21vh; } .raumKarte { padding: 4px; }
   .card.alle[data-phase=reveal] .raum .raumPic { height: 38vh; } .card.alle[data-phase=reveal] .raumWahl { grid-template-columns: 1fr 1fr; gap: 4px; } .card.alle[data-phase=reveal] .raumOpt { height: 15vh; } .raumKarte .stimmen { min-height: 18px; } .raumKarte .stimmen .face { width: 18px; height: 18px; font-size: .7rem; }
-  .bahn { height: 66vh; } .korb { width: 62px; height: 62px; font-size: 2rem; } .ding { font-size: 2.3rem; } .fang .hint { display: none; }
   .tee .teeTipps { min-height: 0; gap: 4px; } .teeTipps li { padding-block: 2px; font-size: .92rem; } .teeTipps b { width: 24px; height: 24px; } .tee { gap: 6px !important; } .tee .zahl input[type=text] { min-height: 46px; }
-  .card:has(.fach) .cardBody { grid-template-columns: minmax(0, 1fr); } .card:has(.fach) #rezept { grid-area: auto; } .card:has(.fach) .cardBody > :not(#rezept) { grid-column: 1; } .kästchen span { flex-basis: 30px; } .fach { gap: 5px; }
+  .card[data-kind=tee][data-phase=reveal] .teeTipps { gap: 3px; } .card[data-kind=tee][data-phase=reveal] .teeTipps li { font-size: .84rem; padding-block: 1px; }
+  .ampel { height: 52vh; } .ampel[data-stand=zahl] b { font-size: 6rem; } .duellRunden span { padding: 4px; }
+  .atlas, .atlas.welt { height: 60vh; } .marke + .atlas { height: 48vh; } .card:is([data-kind=karte], [data-kind=land]) .hint { display: none; } .kZoom, .kGanz { min-height: 40px; height: 40px; } .card.alle[data-phase=reveal] .atlas { height: 48vh; }
 }
-
 @media (max-width: 760px) and (min-height: 521px) {
-  .card:is([data-kind=netz], [data-kind=figur], [data-kind=fang]) .fertig b { display: none; }
-  .card:is([data-kind=netz], [data-kind=figur]):not([data-phase=reveal]) .cardBody { gap: 9px; padding-block: 10px; }
-  .card:is([data-kind=netz], [data-kind=figur])[data-phase=reveal] .tries { grid-template-columns: 1fr 1fr; width: 100%; gap: 5px; }
-  .card:is([data-kind=netz], [data-kind=figur])[data-phase=reveal] .platz { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px; padding-right: 10px; } .card:is([data-kind=netz], [data-kind=figur]) .platz div span { display: none; } .card:is([data-kind=netz], [data-kind=figur]) .platz b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card[data-kind=karte][data-phase=reveal] .karte.europa { height: 23vh; }
+  .card:is([data-kind=netz], [data-kind=reaktion]) .fertig b { display: none; }
+  .card[data-kind=netz]:not([data-phase=reveal]) .cardBody { gap: 9px; padding-block: 10px; }
+  .card[data-kind=netz][data-phase=reveal] .tries { grid-template-columns: 1fr 1fr; width: 100%; gap: 5px; }
+  .card[data-kind=netz][data-phase=reveal] .platz { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px; padding-right: 10px; } .card[data-kind=netz] .platz div span { display: none; } .card[data-kind=netz] .platz b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 760px) and (min-height: 521px) and (max-height: 760px) {
-  .card:is([data-kind=netz], [data-kind=figur], [data-kind=fang], [data-kind=tee], [data-kind=karte]) #cardQ { font-size: 1.1rem; }
-  .card:is([data-kind=netz], [data-kind=figur], [data-kind=tee]) .cardBody { gap: 7px !important; padding-block: 8px; }
+  .card:is([data-kind=netz], [data-kind=reaktion], [data-kind=tee], [data-kind=karte], [data-kind=land]) #cardQ { font-size: 1.1rem; }
+  .card:is([data-kind=netz], [data-kind=tee]) .cardBody { gap: 7px !important; padding-block: 8px; }
   .raumPic { height: 112px; } .card:not([data-phase=reveal]) .raumOpt { height: 62px; } .raumKarte { padding-block: 6px 4px; } .raum { gap: 7px !important; } .raumWahl { gap: 6px; }
   .card.alle[data-phase=reveal] .raum .raumPic { height: 96px; } .card.alle[data-phase=reveal] .raumOpt { height: 42px; }
-  .bahn { height: 41vh; } .korb { width: 70px; height: 70px; font-size: 2.2rem; } .ding { font-size: 2.6rem; } .fang .hint { font-size: .88rem; line-height: 1.25; }
-  .card[data-kind=karte] .karte.europa { height: 37vh; } .card[data-kind=karte] .fertig b, .card[data-kind=tee] .fertig b { display: none; } .card[data-kind=karte][data-phase=reveal] .karte.europa { height: 16vh; }
-  .card:is([data-kind=karte], [data-kind=fang], [data-kind=tee])[data-phase=reveal] .cardBody { gap: 6px; padding-block: 8px; } .card:is([data-kind=karte], [data-kind=fang], [data-kind=tee]) .platz { padding-block: 1px; font-size: .92rem; } .card:is([data-kind=karte], [data-kind=fang], [data-kind=tee]) .platz > svg { width: 34px !important; height: 34px !important; }
+  .card:is([data-kind=karte], [data-kind=land], [data-kind=tee]) .fertig b { display: none; } .card.alle[data-phase=reveal] .atlas { height: 19vh; min-height: 112px; } .card:not([data-phase=reveal]) .atlas { height: 35vh; } .card:not([data-phase=reveal]) .marke + .atlas { height: 27vh; }
+  .card:is([data-kind=karte], [data-kind=land], [data-kind=reaktion], [data-kind=tee])[data-phase=reveal] .cardBody { gap: 6px; padding-block: 8px; } .card:is([data-kind=karte], [data-kind=land], [data-kind=reaktion], [data-kind=tee]) .platz { padding-block: 1px; font-size: .92rem; } .card:is([data-kind=karte], [data-kind=reaktion], [data-kind=tee]) .platz > svg { width: 34px !important; height: 34px !important; }
   .card[data-kind=tee][data-phase=reveal] .feld { display: none; }
   .tee .teeTipps { min-height: 160px; gap: 4px; } .tee .teeTipps li { padding-block: 3px; font-size: .9rem; line-height: 1.2; } .tee { gap: 8px !important; } .tee .zahl input[type=text] { min-height: 50px; }
-  .card[data-phase=buzz] .fach ~ * { margin: 0; } .card[data-phase=buzz]:has(.fach) .buzzer { --bz: 100px; } .card[data-phase=buzz]:has(.fach) .cardBody { gap: 4px; padding-block: 6px; } .card[data-phase=buzz]:has(.fach) #buzzText { font-size: 1.35rem; } .card[data-phase=buzz] .kästchen span { flex-basis: 26px; }
 }
 @media (min-width: 761px) and (min-height: 521px) and (max-height: 760px) {
-  .bahn { height: 45vh; } .raumPic { height: 23vh; } .raumOpt { height: 11vh; } .card:is([data-kind=netz], [data-kind=figur]) .cardBody { gap: 8px; padding-block: 8px; } .card[data-kind=karte]:not([data-phase=reveal]) .karte.europa { height: 39vh; }
+  .raumPic { height: 23vh; } .raumOpt { height: 11vh; } .card[data-kind=netz] .cardBody { gap: 8px; padding-block: 8px; } .atlas { height: 40vh; }
 }
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  .card[data-kind=fang]:not([data-phase=reveal]) .bahn { height: 55vh; } .card[data-kind=tee][data-phase=reveal] .teeTipps { gap: 3px; } .card[data-kind=tee][data-phase=reveal] .teeTipps li { font-size: .84rem; padding-block: 1px; }
-  .card[data-phase=buzz]:has(.fach) .buzzer { --bz: 130px; }
-}
-.tight .tee .zahl { order: -1; } .tight .card[data-kind=tee] :is(.fertig, .tee .hint) { display: none; }
 
 /* Bluff-Auflösung: Wer worauf reingefallen ist, zeigen schon die Gesichter an den Antworten */
 @media (max-width: 760px), (max-height: 520px) {
@@ -696,4 +692,23 @@ dialog .btn { margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .cup { animation: none; }
+}
+
+/* ---- Normale Fragen auf kleinen Schirmen: Auflösung samt „Weiter“ passt ohne Scrollen */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .card[data-phase=reveal]:not(.alle) .cardBody { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: center; gap: 6px 24px; padding-block: 8px; }
+  .card[data-phase=reveal]:not(.alle) .cardBody > * { grid-column: 1; }
+  .card[data-phase=reveal]:not(.alle) .cardBody > .reveal { grid-area: 1 / 2 / span 6; align-self: center; }
+  .card[data-phase=reveal]:not(.alle) #cardQ { font-size: 1.1rem; } .card[data-phase=reveal]:not(.alle) .tries { gap: 4px; }
+  .card[data-phase=reveal]:not(.alle) #cardImg { max-height: 34vh; max-width: 100%; height: auto; width: auto; } .card[data-phase=reveal]:not(.alle) #cardImg.umriss { height: 30vh; }
+  .card[data-phase=reveal]:not(.alle) .solution { font-size: clamp(1.4rem, 3.4vw, 2rem); } .card[data-phase=reveal]:not(.alle) #next { min-height: 42px; }
+  .card[data-phase=reveal]:not(.alle) #tune { display: none; }
+}
+@media (max-width: 760px) and (min-height: 521px) and (max-height: 720px) {
+  .card[data-phase=reveal]:not(.alle) .cardBody { gap: 7px; padding-block: 9px; } .card[data-phase=reveal]:not(.alle) .label { display: none; }
+  .card[data-phase=reveal]:not(.alle) .reveal { gap: 6px; } .card[data-phase=reveal]:not(.alle) .solution { font-size: 1.6rem; } .card[data-phase=reveal]:not(.alle) .note { font-size: .95rem; } .card[data-phase=reveal]:not(.alle) #next { min-height: 42px; }
+  .card[data-phase=reveal]:not(.alle) #cardImg { max-height: 88px; width: auto; } .card[data-phase=reveal]:not(.alle) #cardImg.umriss { height: 88px; }
+  .card[data-phase=reveal]:not(.alle) #cardQ { font-size: 1.05rem; } .card[data-phase=reveal]:not(.alle) #tune { display: none; }
+  .card:not(.alle) .umriss { height: 120px; } .card:not(.alle) > .cardBody { gap: 10px; }
+  .card:not(.alle) .raster { --z: 38px; padding: 5px; } .card:not(.alle) .flag.photo { max-height: 150px; width: auto; }
 }

@@ -4,15 +4,15 @@ import { existsSync } from 'node:fs';
 import { CATEGORIES, THEMEN } from '../js/questions.js';
 import { judge, solution, readNumbers } from '../js/judge.js';
 import { Game, TIMES, pickCategories } from '../js/engine.js';
-import { DANEBEN, KINDS, FORMEN, TEE, alike, groupUp, km, landGap, rank, shapeGap, toMap, fromMap } from '../js/mitmachen.js';
-import { BILDER, DREHUNG, ansicht, drehen, falten, klotz, passt, sichtbar, spiegeln } from '../js/raum.js';
+import { KINDS, FORMEN, REAKTION, TEE, alike, groupUp, km, landGap, rank, shapeGap, toMap, fromMap } from '../js/mitmachen.js';
+import { BILDER, DREHUNG, falten, passt } from '../js/raum.js';
 
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 115);
-  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 115);
-  assert.equal(CATEGORIES.filter((c) => c.all).length, 20);
+  assert.equal(CATEGORIES.length, 113);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 113);
+  assert.equal(CATEGORIES.filter((c) => c.all).length, 19);
   for (const c of CATEGORIES) {
     assert.ok(c.stufen ? c.items.length % 4 === 0 : c.all ? c.items.length >= 4 : c.items.length === 4, c.name);
     assert.ok(c.name.length <= 26, c.name);
@@ -422,16 +422,15 @@ function find2(id) { return CATEGORIES.find((c) => c.id === id).items; }
 test('Helena: eigenes Thema, gestaffelte Punkte, pro Feld eine Frage aus der richtigen Stufe', () => {
   const list = CATEGORIES.filter((c) => c.thema === 'helena');
   assert.equal(THEMEN.helena, 'Helena´s Vorschläge');
-  assert.equal(list.length, 6);
-  assert.ok(list.every((c) => c.stufen && THEMEN[c.auch]));
+  assert.deepEqual(list.map((c) => c.id), ['reaktion', 'netz', 'darts', 'teerennen']);
+  assert.ok(list.every((c) => THEMEN[c.auch]));
+  const stufen = list.filter((c) => c.stufen);
   const { g } = setup(2, CATEGORIES);
   g.backToLobby();
-  g.setPicked(list.map((c) => c.id));
+  g.setPicked(stufen.map((c) => c.id));
   g.start();
-  for (let col = 0; col < 6; col++) assert.deepEqual([0, 1, 2, 3].map((r) => g.value(col, r)), [100, 200, 300, 500]);
-  for (let i = 0; i < 30; i++) { g.rng = Math.random; for (const c of list) g.draw(c).forEach((x, row) => { assert.equal(x % 4, row); assert.ok(c.items[x]); }); }
-  const dur = CATEGORIES.find((c) => c.id === 'fang').items.map((q) => q.p.dur);
-  assert.deepEqual(dur, [...dur].sort((a, b) => b - a), 'teurer fällt schneller');
+  for (let col = 0; col < 3; col++) assert.deepEqual([0, 1, 2, 3].map((r) => g.value(col, r)), [100, 200, 300, 500]);
+  for (let i = 0; i < 30; i++) { g.rng = Math.random; for (const c of stufen) g.draw(c).forEach((x, row) => { assert.equal(x % 4, row); assert.ok(c.items[x]); }); }
 });
 
 test('Flächennetze: jedes wird ein Würfel und genau einer der vier passt', () => {
@@ -441,18 +440,6 @@ test('Flächennetze: jedes wird ein Würfel und genau einer der vier passt', () 
     assert.equal(new Set(n).size, 6, p.netz.join('/'));
     assert.deepEqual(p.opts.map((o) => passt(p.netz, o)), [true, false, false, false], p.netz.join('/'));
     assert.equal(BILDER[p.bilder].length, 6);
-  }
-});
-
-test('Bauklötze: nichts ist versteckt und genau eine Ansicht stimmt', () => {
-  const rot = (x) => new Set(DREHUNG.map((_, r) => drehen(x, r)));
-  for (const { p } of CATEGORIES.find((c) => c.id === 'figur').items) {
-    assert.ok(sichtbar(p.bau) > 0.1, p.bau);
-    assert.equal(new Set(p.opts).size, 4);
-    if (p.blick) { assert.equal(p.opts[0], ansicht(p.bau, p.blick)); continue; }
-    assert.deepEqual(p.opts.map((o) => rot(p.bau).has(o)), [true, false, false, false], p.bau);
-    for (const o of p.opts) { assert.equal(klotz(o).length, klotz(p.bau).length); assert.ok(sichtbar(o) > 0.1); }
-    assert.ok(!rot(p.bau).has(spiegeln(p.bau)));
   }
 });
 
@@ -473,18 +460,27 @@ test('3D-Auswahl: gemischt, richtig bringt Punkte, falsch und nichts kosten die 
   assert.equal(g.view().cur.solution, `Würfel ${'ABCD'[good]}`);
 });
 
-test('Fallobst: genauer ist besser, verpasst zählt voll daneben', () => {
-  const k = KINDS.fang;
-  assert.equal(k.gap([0, -100, 100, null, 0]), (200 + DANEBEN) / 5);
-  assert.equal(k.clean([1, 2, 3]), null);
-  assert.deepEqual(k.clean([1, -9999, null, 4.4, 0]), [1, -DANEBEN, null, 4, 0]);
-  const { g, ps } = setup(3, ALLE);
-  g.s.boards[0][0] = 'fang';
-  g.s.deck = {};
-  g.pick(g.turnPlayer.id, 0, 1);
-  assert.ok(g.view().cur.p.seed > 0);
-  [[10, 10, 10, 10, 10], [50, 50, 50, 50, 50], [null, null, 0, 0, 0]].forEach((v, i) => g.submit(ps[i].id, g.s.qid, v));
-  assert.deepEqual(ps.map((p) => p.score), [200, 0, -100]);
+test('Reaktions-Duell: Schnitt aus drei Durchgängen, Frühstart und Verschlafen zählen 1000 ms', () => {
+  const k = KINDS.reaktion;
+  assert.equal(k.gap([200, 250, 300]), 250);
+  assert.equal(k.gap([200, -1, null]), 733);
+  assert.equal(k.show([200, -1, 300]), 'Ø 500 ms, 1× Frühstart');
+  for (const bad of [[1, 2], [0, 200, 200], [-5, 200, 200], ['1', 200, 200]]) assert.equal(k.clean(bad), null);
+  assert.deepEqual(k.clean([50, 99999, null]), [100, 1000, null]);
+  // Alle drei Durchgänge passen mit der längsten Wartezeit in die Zeit
+  const R = REAKTION;
+  assert.ok(R.vorlauf + R.runden * (3 * R.schritt + 3500 + R.max + R.pause) < k.time);
+  for (const board of [0, 1]) {
+    const { g, ps } = setup(3, ALLE);
+    g.s.board = board;
+    g.s.boards[board][0] = 'reaktion';
+    const v = 300 * (board + 1);
+    assert.deepEqual([0, 1, 2, 3].map((r) => g.value(0, r)), [v, v, v, v]);
+    g.pick(g.turnPlayer.id, 0, 3);
+    assert.ok(g.view().cur.p.seed > 0);
+    [[300, 310, 320], [210, 220, 230], [200, -1, 200]].forEach((x, i) => g.submit(ps[i].id, g.s.qid, x));
+    assert.deepEqual(ps.map((p) => p.score), [0, v, -v / 2]);
+  }
 });
 
 test('Teekesselchen-Rennen: früh richtig bringt mehr, falsch kostet die Hälfte', () => {
@@ -505,29 +501,4 @@ test('Teekesselchen-Rennen: früh richtig bringt mehr, falsch kostet die Hälfte
     assert.equal(q.p.tipps.length, 4);
     for (const w of q.t) { assert.ok(judge({ a: q.t }, w)); for (const x of q.p.tipps) assert.ok(!new RegExp(`\\b${w}\\b`, 'i').test(x), `${w} steht im Hinweis`); }
   }
-});
-
-test('Satz mit Geheimfach: Wortspiele gehen auf, Zeit ist länger, Lösung bleibt geheim', () => {
-  const up = (x) => x.toUpperCase().replace(/[^A-ZÄÖÜ]/g, ''), sort = (x) => [...up(x)].sort().join('');
-  for (const q of CATEGORIES.find((c) => c.id === 'raetsel').items) {
-    assert.ok(q.q.includes(q.def), q.q);
-    assert.equal(q.raetsel.laenge, q.a[0].length);
-    assert.ok(!up(q.q).includes(up(q.a[0])) || q.weg.split('*').length === 3, q.q);
-    if (q.weg.includes('→')) { const [a, b] = q.weg.split('→'); assert.equal(sort(a), sort(b), q.weg); assert.ok(up(q.q).includes(up(a)), q.weg); }
-    else if (q.weg.includes('+')) assert.equal(up(q.weg.split('=')[0]), up(q.a[0]));
-    else { assert.ok(up(q.q).includes(up(q.weg)), q.weg); assert.equal(up(q.weg.split('*')[1]), up(q.a[0])); }
-  }
-  const { g, ps, wait } = setup(2, CATEGORIES);
-  g.s.boards[0][0] = 'raetsel';
-  g.s.deck = {};
-  g.pick(g.turnPlayer.id, 0, 0);
-  const v = JSON.stringify(g.view().cur);
-  assert.ok(!v.includes('Maus') && !v.includes('kleiner Nager"'));
-  assert.equal(g.view().left, 45000);
-  wait(44000);
-  assert.equal(g.s.phase, 'answer');
-  g.answer(g.s.cur.who, g.s.qid, 'die maus');
-  assert.equal(g.s.phase, 'reveal');
-  assert.equal(g.view().cur.weg, 'O*MAUS*W');
-  assert.equal(ps.filter((p) => p.score === 100).length, 1);
 });

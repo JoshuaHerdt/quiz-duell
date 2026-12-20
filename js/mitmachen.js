@@ -155,19 +155,19 @@ const auswahl = {
 // Teekesselchen: alle 9 Sekunden kommt ein Hinweis dazu und es gibt ein Viertel weniger.
 export const TEE = { takt: 9000, stufe: (ms) => Math.max(0, Math.min(3, Math.floor(ms / 9000))), wert: (value, stufe) => value * (4 - stufe) / 4 };
 
-export const DANEBEN = 300; // verpasst zählt beim Fangen wie 300 ms daneben
+// Reaktions-Duell: ms pro Durchgang, -1 = Frühstart, null = verschlafen. Beides zählt wie eine ganze Sekunde.
+export const REAKTION = { runden: 3, zuFrueh: 100, max: 1000, vorlauf: 2400, schritt: 700, pause: 1400 };
+const reaktion = (x) => (x > 0 ? x : REAKTION.max);
 
 export const KINDS = {
   netz: auswahl,
-  figur: auswahl,
-  // Fünf Dinge fallen, Antwort = Abstand zum richtigen Moment in ms, null = verpasst
-  fang: {
-    time: 50000,
-    clean: (v) => (Array.isArray(v) && v.length === 5 && v.every((x) => x === null || Number.isFinite(x)) ? v.map((x) => (x === null ? null : Math.round(num(x, -DANEBEN, DANEBEN)))) : null),
-    gap: (v) => Math.round(v.reduce((s, x) => s + (x === null ? DANEBEN : Math.abs(x)), 0) / v.length),
-    show: (v) => { const n = v.filter((x) => x !== null).length; return `${n} von 5`; },
-    off: (g) => (g ? `${g} ms daneben` : 'Volltreffer'),
-    good: () => 90,
+  reaktion: {
+    time: 34000,
+    clean: (v) => (Array.isArray(v) && v.length === REAKTION.runden && v.every((x) => x === null || x === -1 || (Number.isFinite(x) && x > 0)) ? v.map((x) => (x > 0 ? Math.round(num(x, REAKTION.zuFrueh, REAKTION.max)) : x)) : null),
+    gap: (v) => Math.round(v.reduce((s, x) => s + reaktion(x), 0) / v.length),
+    show: (v) => { const f = v.filter((x) => x === -1).length; return [`Ø ${KINDS.reaktion.gap(v)} ms`, f && `${f}× Frühstart`].filter(Boolean).join(', '); },
+    off: () => '',
+    good: () => 330,
   },
   // Wer früher richtig liegt, bekommt mehr. Nur ein Versuch.
   tee: {

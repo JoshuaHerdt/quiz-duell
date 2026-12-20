@@ -199,11 +199,9 @@ export class Game {
       return this.changed();
     }
     s.phase = 'answer';
-    s.until = this.now() + this.answerTime();
+    s.until = this.now() + TIMES.answer;
     this.changed();
   }
-
-  answerTime() { return this.byId.get(this.s.cur.cat).zeit || TIMES.answer; }
 
   answer(pid, qid, text) {
     const s = this.s;
@@ -479,9 +477,9 @@ export class Game {
       picked: ['lobby', 'final'].includes(s.phase) ? (s.picked || []).map((id) => this.byId.get(id).name) : [],
       cur: c && {
         col: c.col, row: c.row, value: c.value, who: c.who, steal: c.steal, round: c.round || 0, tries: tries(c),
-        cat: this.byId.get(c.cat).name, q: q.q, big: q.big || '', img: q.img || '', fx: q.fx || null, raetsel: q.raetsel || null, limit: this.answerTime(),
+        cat: this.byId.get(c.cat).name, q: q.q, big: q.big || '', img: q.img || '', fx: q.fx || null,
         ...(c.all ? { all: true, kind: q.kind, stage: c.stage || 0, nope: c.nope || {}, time: s.phase === 'reveal' ? KINDS[q.kind].reveal || TIMES.revealAll : c.stage ? KINDS[q.kind].vote : KINDS[q.kind].time, done: Object.keys(c.subs), p: { ...q.p, ...(q.kind === 'reihe' ? { list: c.mix.map((i) => q.t[i]) } : {}), ...(KINDS[q.kind].mischen ? { opts: c.mix.map((i) => q.p.opts[i]) } : {}), seed: c.seed, ...(c.opts ? { opts: s.phase === 'reveal' ? c.opts : c.opts.map((o) => o.text) } : {}) } } : {}),
-        ...(s.phase === 'reveal' ? { solution: this.solved(c), note: q.note || '', def: q.def || '', weg: q.weg || '', full: q.full || '', ...(c.all ? { t: q.t, mix: c.mix } : {}) } : {}),
+        ...(s.phase === 'reveal' ? { solution: this.solved(c), note: q.note || '', full: q.full || '', ...(c.all ? { t: q.t, mix: c.mix } : {}) } : {}),
       },
       last: s.last && s.phase !== 'final' ? { cat: this.byId.get(s.last.cat).name, value: s.last.value, all: !!s.last.all, solution: this.solved(s.last), tries: s.last.all ? [] : tries(s.last) } : null,
     };

@@ -1,29 +1,23 @@
-// Helena´s Vorschläge: Alles hier ist nach Punkten gestaffelt (stufen: true).
-// Die Fragen stehen in Vierergruppen: 100, 200, 300, 500, dann wieder 100 … Pro Spiel wird je Feld eine ausgelost.
+// Helena´s Vorschläge. Gestaffelte Kategorien (stufen: true) zählen 100, 200, 300, 500 und werden schwerer.
+// Ihre Fragen stehen in Vierergruppen: 100, 200, 300, 500, dann wieder 100 … Pro Spiel wird je Feld eine ausgelost.
 //
-//   fang    wie lange etwas fällt (dur, in ms)
-//   netz    Flächennetz und vier Würfel, figur = Bauklötze und vier Ansichten. Die erste Möglichkeit stimmt,
-//           gemischt wird im Spiel. Zahlenkürzel sind in js/raum.js erklärt.
-//   tee     vier Hinweise auf ein Teekesselchen, abwechselnd für beide Bedeutungen
-//   raetsel Satz mit verstecktem Wort: def = Teil, der das Wort beschreibt, tipps = Hilfe nach 15 und 30 Sekunden,
-//           weg = wie es gedacht war, *so* markiert
+//   reaktion  3, 2, 1, Grün: drei Durchgänge, alle gleichzeitig (zählt immer 300 und auf Board 2 600)
+//   netz      Flächennetz und vier Würfel. Der erste stimmt, gemischt wird im Spiel. Kürzel: siehe js/raum.js
+//   tee       vier Hinweise auf ein Teekesselchen, abwechselnd für beide Bedeutungen
 
 const alle = (id, name, icon, kind, auch, ...items) => ({ id, name, icon, thema: 'helena', auch, all: true, stufen: true, items: items.map((q) => ({ kind, p: {}, ...q })) });
 
-const fang = (q, e, dur, show, note) => ({ q, t: [0, 0, 0, 0, 0], p: { e, dur }, show, note });
+const duell = (note) => ({ q: 'Wer tippt bei Grün am schnellsten?', t: [100, 100, 100], show: 'Schnellster Finger', note });
 const netz = (bilder, reihen, note, opts) => ({ q: 'Welcher Würfel entsteht, wenn du das Netz faltest?', t: 0, p: { netz: reihen, bilder, opts }, show: 'Würfel', note });
-const FRAGE = { oben: 'Wie sieht das Bauwerk von oben aus?', rechts: 'Wie sieht das Bauwerk von rechts aus?', hinten: 'Wie sieht das Bauwerk von hinten aus?' };
-const figur = (blick, bau, note, opts) => ({ q: FRAGE[blick] || 'Welche Figur ist genau dieselbe, nur gedreht?', t: 0, p: { blick, bau, opts }, show: 'Bild', note });
-const pin = (land, map, t, show, note) => ({ q: `Triff die Hauptstadt von ${land}!`, kind: 'karte', t, p: { map }, show, note });
+const pin = (land, map, t, show, note) => ({ q: `Triff die Hauptstadt ${land === 'Türkei' ? 'der' : 'von'} ${land}!`, kind: 'karte', t, p: { map }, show, note });
 const tee = (a, note, ...tipps) => ({ q: 'Welches Teekesselchen ist das?', t: a.split('|'), p: { tipps }, show: a.split('|')[0], note });
-const satz = (q, a, def, tipp, weg, note, x = {}) => ({ q, a: a.split('|'), def, weg, note, raetsel: { tipps: [tipp, `Erster Buchstabe: ${a[0]}`], laenge: a.split('|')[0].length }, ...x });
 
 export default [
-  alle('fang', 'Fallobst', '🧺', 'fang', 'alle',
-    fang('Opa schüttelt den Apfelbaum. Fang alles auf!', '🍎', 1500, 'Apfelernte', 'Newton hat seinen Apfel übrigens nicht gefangen. Wurde trotzdem berühmt.'),
-    fang('Rühreier waren heute nicht geplant. Fang die Eier!', '🥚', 1100, 'Eierlauf', 'Der Rest wird Omelett.'),
-    fang('Das Handy ist noch nicht abbezahlt. Fang es!', '📱', 820, 'Handyrettung', 'Es fällt immer aufs Display. Immer.'),
-    fang('Omas Vasen! Ganz ruhig. Nein, doch nicht ruhig!', '🏺', 600, 'Omas Vasen', 'Sag ihr, es war die Katze. Auch wenn ihr keine habt.')),
+  { ...alle('reaktion', 'Schnellster Finger', '⚡', 'reaktion', 'alle',
+    duell('Sprinter, die schneller als 100 ms starten, werden zurückgepfiffen. Hier auch.'),
+    duell('Die Katze wäre schneller gewesen. Sie hatte nur keine Lust.'),
+    duell('Im Auto mit 50 km/h bist du nach einer Viertelsekunde schon dreieinhalb Meter weiter.'),
+    duell('Ausrede des Tages: „Mein Handy hat gelaggt.“')), stufen: false },
 
   alle('netz', 'Knick in der Optik', '🎲', 'netz', 'alle',
     netz('mampf', ['.0..', '1234', '.5..'], 'Glückwunsch, du darfst jetzt offiziell Umzugskartons falten.',
@@ -51,32 +45,6 @@ export default [
     netz('party', ['01..', '.234', '...5'], 'Wer das ohne Papier geschafft hat, darf ab jetzt angeben.',
       [{ r: 0 }, { r: 9, tausch: [3, 1, 2, 0, 4, 5] }, { r: 2, tausch: [0, 1, 4, 3, 2, 5] }, { r: 3, tausch: [0, 1, 4, 3, 2, 5] }])),
 
-  alle('figur', 'Von hinten auch schön', '🧱', 'figur', 'alle',
-    figur('oben', '0003 1003 2003 2103 2112 2201', 'So sieht dich übrigens jede Taube.',
-      ['..1/..2/333', '333/..2/..1', '..1/..3/233', '1../2../333']),
-    figur('rechts', '2002 0103 0113 1101 2102 2113 2201', 'Von rechts. Also deine Schokoladenseite, falls du sie suchst.',
-      ['.3./221', '3.3/113', '.3./212', '.3./122']),
-    figur('hinten', '0003 0014 0021 1004 2004 0101 0204 1202', 'Von hinten ist alles spiegelverkehrt. Wie beim Rasieren.',
-      ['..1/..4/424', '1../4../424', '..4/..4/421', '4../4../124']),
-    figur(null, '0005 0015 1005 1015 1025 1105', 'Die anderen drei sind Spiegelbilder. Die passen nie, egal wie du drehst.',
-      ['0005 0015 0025 0125 1015 1025', '0015 0105 0115 0205 0215 1215', '0005 1005 1015 1025 1105 1115', '0125 1015 1025 1105 1115 1125']),
-    figur('oben', '1001 1103 0201 0212 1203 2203', 'Google Maps, nur mit weniger Stau.',
-      ['233/.3./.1.', '.1./.3./233', '233/.1./.3.', '332/.3./.1.']),
-    figur('rechts', '0001 1003 1013 2001 1103 2102 1202', 'Einmal den Kopf schief gelegt, und schon geht es.',
-      ['3../122', '..3/221', '.3./221', '..2/231']),
-    figur('hinten', '0001 0013 1002 1011 2001 1103 2103 2202', 'Vorne links ist hinten rechts. Sag das mal beim Einparken.',
-      ['.13/231', '31./132', '21./133', '.12/331']),
-    figur(null, '0015 0025 0125 1015 1105 1115', 'Wie rechter und linker Handschuh: fast gleich, passt trotzdem nicht.',
-      ['0005 0015 1015 1105 1115 2105', '0005 0015 0115 1105 1115 1205', '0005 0015 1005 1105 1115 2115', '0005 0115 0125 1005 1015 1115']),
-    figur('oben', '2003 2101 0203 0213 1203 2201', 'Drohnenflug ohne Drohne. Spart 400 Euro.',
-      ['331/..1/..3', '133/..1/..3', '..3/..1/331', '133/1../3..']),
-    figur('rechts', '2003 0102 1102 2101 0202 2201 2212', 'Architektur: sehr gut. Statik: reden wir nicht drüber.',
-      ['..2/311', '2../113', '2../122', '..1/312']),
-    figur('hinten', '0002 0012 0022 1002 1013 1104 1201 2202', 'Hinten ist da, wo sonst nie jemand putzt.',
-      ['..2/.32/212', '2../23./212', '..1/.32/222', '1../23./222']),
-    figur(null, '0005 1005 2005 2105 2115 2125 2225', 'Mit genau solchen Figuren testen Forscher seit 1971, wie Köpfe drehen.',
-      ['0025 1025 2015 2025 2115 2205 2215', '0005 0105 0205 1205 1215 1225 2225', '0005 0015 0025 1005 1105 1205 2205', '0005 1005 2005 2015 2115 2215 2225'])),
-
   alle('darts', 'Hauptstadt-Darts', '🎯', 'karte', 'welt',
     pin('Frankreich', 'europa', [48.86, 2.35], 'Paris', 'Man erkennt sie am Turm und am Preis für den Kaffee.'),
     pin('Polen', 'europa', [52.23, 21.01], 'Warschau', 'Krakau war es auch mal. Krakau erwähnt das gern.'),
@@ -88,7 +56,7 @@ export default [
     pin('Kasachstan', 'welt', [51.17, 71.45], 'Astana', 'Die Stadt wurde so oft umbenannt, dass die Ortsschilder Klett haben.'),
     pin('Spanien', 'europa', [40.42, -3.7], 'Madrid', 'Liegt ziemlich genau in der Mitte. Danke, Madrid.'),
     pin('Griechenland', 'europa', [37.98, 23.73], 'Athen', 'Seit über 2.400 Jahren Baustelle. Die Akropolis wird bestimmt bald fertig.'),
-    pin('der Türkei', 'europa', [39.93, 32.86], 'Ankara', 'Istanbul liegt 350 km daneben. Dein Pin vielleicht auch.'),
+    pin('Türkei', 'europa', [39.93, 32.86], 'Ankara', 'Istanbul liegt 350 km daneben. Dein Pin vielleicht auch.'),
     pin('Neuseeland', 'welt', [-41.29, 174.78], 'Wellington', 'Fehlt auf erstaunlich vielen Weltkarten. Auf dieser nicht.')),
 
   alle('teerennen', 'Teekesselchen-Rennen', '☕', 'tee', 'wort',
@@ -104,22 +72,4 @@ export default [
     tee('Flügel', 'Vom Huhn mit Barbecue-Soße, vom Klavierbauer lieber ohne.', 'Ich habe drei Beine und wiege eine halbe Tonne.', 'Das Huhn hat mich auch, kommt damit aber nicht weit.', 'Ich bin das Klavier für Leute mit großem Wohnzimmer.', 'Jeder Vogel hat zwei von mir.'),
     tee('Gericht', 'Bei beiden gilt: Wer zu lange wartet, bekommt es kalt serviert.', 'Ich werde kalt, weil du mich erst fotografieren musst.', 'Bei mir stehen alle auf, wenn eine Person reinkommt.', 'Auf der Speisekarte bin ich die Nummer 42.', 'Bei mir fallen die Urteile.'),
     tee('Zylinder', 'Und in Mathe gibt es ihn auch noch. Zum Glück nicht heute.', 'Feine Herren gingen früher nicht ohne mich aus dem Haus.', 'In einem Auto stecken meistens drei oder vier von mir.', 'Aus mir kommt das Kaninchen.', 'In mir saust ein Kolben auf und ab.')),
-
-  {
-    id: 'raetsel', name: 'Satz mit Geheimfach', icon: '🗝️', thema: 'helena', auch: 'wort', stufen: true, zeit: 45000,
-    items: [
-      satz('In „Oma usw.“ hat sich ein kleiner Nager versteckt.', 'Maus|die Maus', 'ein kleiner Nager', 'Das Wort steht schon fertig da. Lies die Buchstaben am Stück.', 'O*MAUS*W', 'Oma weiß nichts davon. Bitte so lassen.'),
-      satz('Kaputte Lampe steht am Strand und trägt Kokosnüsse.', 'Palme|Kokospalme', 'steht am Strand und trägt Kokosnüsse', 'Ein Wort ist kaputt. Setz seine Buchstaben neu zusammen.', 'LAMPE → *PALME*', 'Leuchtet nicht, macht aber auch gute Stimmung.', { no: ['Lampe', 'Ampel'] }),
-      satz('Ein Kreis ohne Anfang liegt neben dem Curry.', 'Reis', 'liegt neben dem Curry', 'Nimm ein Wort aus dem Satz und streich den ersten Buchstaben.', 'K*REIS*', 'Ja, Kreise haben keinen Anfang. Dieser hier jetzt wirklich nicht mehr.', { no: ['Kreis'] }),
-      satz('Ernst ist völlig durch den Wind und leuchtet nachts.', 'Stern|ein Stern', 'leuchtet nachts', 'Ernst ist durcheinander. Seine Buchstaben auch.', 'ERNST → *STERN*', 'Ernst geht es wieder gut. Danke der Nachfrage.', { no: ['Ernst'] }),
-      satz('Im Dachstuhl wohnt ein Tier mit Streifen im Gesicht.', 'Dachs|der Dachs', 'ein Tier mit Streifen im Gesicht', 'Das Tier sitzt wirklich drin. Lies den Dachstuhl von vorne.', '*DACHS*TUHL', 'Der Marder von nebenan ist neidisch.'),
-      satz('Dreh den Sarg um, und die Kuh frisst ihn.', 'Gras|das Gras', 'die Kuh frisst ihn', 'Umdrehen heißt hier: von hinten lesen.', 'SARG → *GRAS*', 'Passt auch sonst. Es wächst ja meistens drüber.', { no: ['Sarg'] }),
-      satz('Nebel im Rückspiegel: Katzen haben angeblich sieben davon.', 'Leben|sieben Leben', 'Katzen haben angeblich sieben davon', 'Im Spiegel steht alles rückwärts.', 'NEBEL → *LEBEN*', 'In England sind es neun. Englische Katzen haben besser verhandelt.', { no: ['Nebel'] }),
-      satz('Pipi müffelt: Das steckt seit der Steinzeit in uns allen.', 'Urinstinkt|Ur-Instinkt', 'Das steckt seit der Steinzeit in uns allen', 'Sag „Pipi müffelt“ etwas feiner und schreib es zusammen.', '*URIN* + *STINKT*', 'Das liest du jetzt nie wieder normal. Gern geschehen.'),
-      satz('Großes Gewässer trifft König der Tiere und klatscht im Zoo für Fisch.', 'Seelöwe|Seelöwen|der Seelöwe', 'klatscht im Zoo für Fisch', 'Zwei Wörter hintereinander: erst das Wasser, dann das Tier.', '*SEE* + *LÖWE*', 'Klatscht für Fisch. Manche Leute machen das für weniger.', { no: ['Seehund', 'Robbe'] }),
-      satz('Er knickt saures Obst und flattert im Frühling durch den Garten.', 'Zitronenfalter|Zitronen-Falter', 'flattert im Frühling durch den Garten', 'Wer knickt, der faltet. Und welches Obst ist sauer?', '*ZITRONEN* + *FALTER*', 'Wer glaubt, dass er Zitronen faltet, glaubt auch, dass Abteilungsleiter Abteilungen leiten.', { no: ['Schmetterling'] }),
-      satz('„Verschwinde!“, und schon laufen die Fußgänger darauf.', 'Gehweg|der Gehweg', 'laufen die Fußgänger darauf', 'Sag „Verschwinde!“ mit zwei kurzen Wörtern.', '*GEH* + *WEG*', 'Und E-Roller. Vor allem E-Roller.', { no: ['Bürgersteig', 'Gehsteig'] }),
-      satz('Nie hat jemand die Zimmerwinkel geputzt, und jetzt steht alles voll Wasser.', 'Staubecken|das Staubecken|Stau-Becken', 'steht alles voll Wasser', 'Was liegt in ungeputzten Zimmerwinkeln? Und wie heißen die Winkel noch?', '*STAUB* + *ECKEN* = STAU + BECKEN', 'Einmal falsch betont, und schon hast du einen Stausee im Wohnzimmer.', { no: ['Stausee'] }),
-    ],
-  },
 ];

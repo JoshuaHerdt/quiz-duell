@@ -1,8 +1,8 @@
 // Eingabefelder und Auflösungsbilder der Mitmach-Runden.
 // feld(c, { submit }) baut das Eingabefeld: { node, read(), stop() }, read() = null heißt: noch nichts gemacht.
 
-import { DANEBEN, FORMEN, KARTEN, TEE, fromMap, hslToRgb, toMap } from './mitmachen.js';
-import { BLICK, SCHRAEG, flachBild, klotzBild, netzBild, wuerfelBild } from './raum.js';
+import { FORMEN, KARTEN, REAKTION, TEE, fromMap, hslToRgb, toMap } from './mitmachen.js';
+import { netzBild, wuerfelBild } from './raum.js';
 import { normalize, readNumbers } from './judge.js';
 import { play, drone, ping, calm } from './fx.js';
 
@@ -70,15 +70,136 @@ function massPic(form, v) {
 }
 
 const star = (x, y, r) => `M${Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * 0.45 : r; return `${(x + q * Math.cos(a)).toFixed(1)} ${(y + q * Math.sin(a)).toFixed(1)}`; }).join('L')}Z`;
-function pin(x, y, k, color) {
+function pin(x, y, k, color, face) {
   const g = svg('g', { transform: `translate(${x} ${y}) scale(${k})`, class: `pin${color === undefined ? '' : ` c${color}`}` });
-  g.append(svg('path', { d: 'M0 0C-4 -14 -15 -20 -15 -32A15 15 0 1 1 15 -32C15 -20 4 -14 0 0Z' }), svg('circle', { cx: 0, cy: -32, r: 5.5 }));
+  g.append(svg('path', { d: 'M0 0C-4 -14 -15 -20 -15 -32A15 15 0 1 1 15 -32C15 -20 4 -14 0 0Z' }), svg('circle', { cx: 0, cy: -32, r: face ? 11.5 : 5.5 }));
+  if (face) { const t = svg('text', { x: 0, y: -31, 'font-size': 15, 'text-anchor': 'middle', 'dominant-baseline': 'central' }); t.textContent = face; g.append(t); }
   return g;
 }
-function mapPic(key) {
-  const m = KARTEN[key] || KARTEN.welt;
-  return svg('svg', { viewBox: `0 0 ${m.w} ${m.h}`, class: `karte ${key}` }, svg('image', { href: m.src, width: m.w, height: m.h }));
+
+// ---- Karte zum Anfassen: tippen, schieben, zoomen mit zwei Fingern, Mausrad oder Knöpfen
+
+const geladen = new Map();
+export function karteLaden(key) {
+  if (!geladen.has(key)) {
+    const holen = (rest) => fetch(KARTEN[key].src).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status))))
+      .catch(() => (rest ? new Promise((ok) => { setTimeout(ok, 1200); }).then(() => holen(rest - 1)) : ''));
+    geladen.set(key, holen(3).then((t) => { if (!t) geladen.delete(key); return t.slice(t.indexOf('<g'), t.lastIndexOf('</svg>')); }));
+  }
+  return geladen.get(key);
 }
+
+const ZOOM = { welt: 16, europa: 9, de: 6 };
+// male(g, k) zeichnet Pins und Linien neu, k = Karteneinheiten pro Pixel. start = [x0, y0, x1, y1] beim Öffnen.
+function atlas(key, { male, tipp, griff, start }) {
+  const m = KARTEN[key], node = el('div', `atlas ${key}`), s = svg('svg', { class: 'karte' }), land = svg('g'), oben = svg('g'), zeiger = new Map();
+  let x = m.w / 2, y = m.h / 2, z = 1, raf = 0, flug = 0, bereit = false, moved = false, zieht = false, multi = false, von = null;
+  const gitter = []; // Breiten- und Längengrade im Meer
+  for (let i = -20; i <= 40; i++) gitter.push(`M${i * 50} -900V2100M-1000 ${i * 50}H2000`);
+  s.append(svg('path', { class: 'gitter', d: gitter.join('') }), land, oben);
+  karteLaden(key).then((t) => { land.innerHTML = t; });
+  // Größe ohne Transformation: Die Fragekarte wächst beim Öffnen, das darf nicht mitgemessen werden.
+  const mass = () => { const r = s.getBoundingClientRect(); return [r.left, r.top, node.clientWidth || 600, node.clientHeight || 300]; };
+  const k = (zoom = z) => { const [, , w, h] = mass(); return Math.max(m.w / w, m.h / h) / zoom; };
+  const halten = () => {
+    const [, , W, H] = mass(), f = k(), w = W * f, h = H * f;
+    const rand = start ? 70 * f : 0; // in der Auflösung etwas Luft, damit kein Pin am Rand klebt
+    x = w >= m.w + 2 * rand ? m.w / 2 : clamp(x, w / 2 - rand, m.w - w / 2 + rand);
+    y = h >= m.h + 2 * rand ? m.h / 2 : clamp(y, h / 2 - rand, m.h - h / 2 + rand);
+    return [x - w / 2, y - h / 2, w, h];
+  };
+  const zeichnen = () => {
+    raf = 0;
+    s.setAttribute('viewBox', halten().map((v) => +v.toFixed(3)).join(' '));
+    oben.replaceChildren();
+    male(oben, k());
+    plus.disabled = z >= ZOOM[key] - 0.01;
+    minus.disabled = z <= 1.01;
+    ganz.hidden = z <= 1.01;
+  };
+  const neu = () => { if (!raf) raf = requestAnimationFrame(zeichnen); };
+  const ort = (cx, cy) => { const [l, t, w, h] = mass(), f = k(); return [x + (cx - l - w / 2) * f, y + (cy - t - h / 2) * f]; };
+  // Zoomen, ohne dass der Punkt unter dem Finger wegrutscht
+  const zoomen = (neuZ, cx, cy) => {
+    const [px, py] = ort(cx, cy), [l, t, w, h] = mass();
+    z = clamp(neuZ, 1, ZOOM[key]);
+    const f = k();
+    x = px - (cx - l - w / 2) * f;
+    y = py - (cy - t - h / 2) * f;
+    neu();
+  };
+  const fliegen = (tx, ty, tz) => {
+    const [x0, y0, z0] = [x, y, z], t0 = performance.now(), dauer = calm.matches ? 1 : 320, ziel = clamp(tz, 1, ZOOM[key]), nr = ++flug;
+    const step = () => {
+      if (nr !== flug) return;
+      const t = Math.min(1, (performance.now() - t0) / dauer), e = 1 - (1 - t) ** 3;
+      z = z0 * (ziel / z0) ** e;
+      const g = ziel === z0 ? e : (1 / z0 - 1 / z) / (1 / z0 - 1 / ziel); // gleichmäßig auf das Ziel zu
+      x = x0 + (tx - x0) * g;
+      y = y0 + (ty - y0) * g;
+      zeichnen();
+      if (t < 1) requestAnimationFrame(step);
+    };
+    step();
+  };
+  const knopf = (cls, text, label, fn) => { const b = button(cls, text, fn); b.setAttribute('aria-label', label); return b; };
+  const plus = knopf('kZoom', '+', 'Näher ran', () => fliegen(...((z <= 1.01 && griff?.()) || [x, y]), z * 2)), minus = knopf('kZoom', '−', 'Weiter weg', () => fliegen(x, y, z / 2));
+  const ganz = knopf('kGanz', '⤢', 'Ganze Karte zeigen', () => fliegen(m.w / 2, m.h / 2, 1)), leiste = el('div', 'kLeiste');
+  leiste.append(plus, minus);
+  ganz.append(el('span', '', ' Ganze Karte'));
+  ganz.hidden = true;
+  node.append(s, leiste, ganz);
+  s.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    flug++;
+    s.setPointerCapture(e.pointerId);
+    zeiger.set(e.pointerId, [e.clientX, e.clientY]);
+    if (zeiger.size === 1) {
+      moved = multi = false;
+      von = [e.clientX, e.clientY];
+      const g = griff?.(), [px, py] = ort(e.clientX, e.clientY);
+      // Griff = Kopf vom Pin, den kann man direkt ziehen
+      zieht = !!g && Math.hypot(g[0] - px, g[1] - 24 * k() - py) < 26 * k();
+    } else { multi = true; zieht = false; }
+  });
+  s.addEventListener('pointermove', (e) => {
+    const p = zeiger.get(e.pointerId);
+    if (!p) return;
+    const vorher = [...zeiger.values()].map((q) => [...q]);
+    const [dx, dy] = [e.clientX - p[0], e.clientY - p[1]];
+    if (zeiger.size === 1) {
+      if (!moved && Math.hypot(e.clientX - von[0], e.clientY - von[1]) < 8) return;
+      moved = true;
+      p[0] = e.clientX; p[1] = e.clientY;
+      if (zieht) tipp(ort(e.clientX, e.clientY + 24), true); else { x -= dx * k(); y -= dy * k(); }
+      return neu();
+    }
+    p[0] = e.clientX; p[1] = e.clientY;
+    const nachher = [...zeiger.values()], weit = ([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mitte = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const [ax, ay] = mitte(vorher), [bx, by] = mitte(nachher);
+    x -= (bx - ax) * k(); y -= (by - ay) * k();
+    zoomen(z * weit(nachher) / weit(vorher), bx, by);
+  });
+  for (const t of ['pointerup', 'pointercancel']) s.addEventListener(t, (e) => {
+    if (!zeiger.delete(e.pointerId)) return;
+    if (t === 'pointerup' && !zeiger.size && !moved && !multi && tipp) tipp(ort(e.clientX, e.clientY), false);
+  });
+  s.addEventListener('wheel', (e) => { e.preventDefault(); flug++; zoomen(z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.004), e.clientX, e.clientY); }, { passive: false });
+  new ResizeObserver(() => {
+    if (!s.isConnected) return;
+    if (!bereit && start) {
+      const [x0, y0, x1, y1] = start, [, , w, h] = mass();
+      // Rand für Pin-Köpfe und Knöpfe oben, Ortsname unten
+      const oben = h > 220 ? 84 : 46, unten = 38, seite = w > 420 ? 60 : 50;
+      z = clamp(k(1) / Math.max((x1 - x0) / Math.max(40, w - 2 * seite), (y1 - y0) / Math.max(30, h - oben - unten), 1e-6), 1, ZOOM[key] / 2);
+      x = (x0 + x1) / 2; y = (y0 + y1) / 2 - ((oben - unten) / 2) * k();
+    }
+    bereit = true;
+    zeichnen();
+  }).observe(s);
+  return { node, neu, fliegen, zoom: () => z, klemmen: ([a, b]) => [clamp(a, 0, m.w), clamp(b, 0, m.h)] };
+}
+
 const pathOf = (strokes) => strokes.map((s) => `M${s.map((p) => p.map((x) => +x.toFixed(2)).join(' ')).join('L')}`).join('');
 
 // Emojis auf einem wackligen Raster. Gleiche Frage = gleiches Bild für alle.
@@ -112,19 +233,11 @@ function raumPic({ view, html }, cls) {
   s.innerHTML = html;
   return s;
 }
-const vorlage = (c) => raumPic(c.kind === 'netz' ? netzBild(c.p) : klotzBild(c.p.bau, SCHRAEG, { boden: !!c.p.blick }), 'raumPic');
-const moeglich = (c, opt) => raumPic(c.kind === 'netz' ? wuerfelBild(c.p, opt) : c.p.blick ? flachBild(opt) : klotzBild(opt), 'raumOpt');
+const wuerfel = (c, opt) => raumPic(wuerfelBild(c.p, opt), 'raumOpt');
 
-// Auflösung in Bewegung: Das Netz faltet sich, die Figur dreht sich. Läuft, solange das Bild zu sehen ist.
-function raumFilm(c) {
-  const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2), ziel = BLICK[c.p.blick];
-  const at = (ms) => {
-    if (c.kind === 'netz') return netzBild(c.p, ease(clamp((ms - 500) / 2200, 0, 1)), Math.max(0, ms - 3100) / 22);
-    if (!ziel) return klotzBild(c.p.bau, { yaw: SCHRAEG.yaw + ms / 20, pitch: 24 + 14 * Math.sin(ms / 1700) }, { fest: true });
-    // hin, stehen bleiben, zurück
-    const r = ms % 7600, t = ease(r < 4600 ? clamp((r - 700) / 1700, 0, 1) : clamp((7100 - r) / 1700, 0, 1));
-    return klotzBild(c.p.bau, { yaw: SCHRAEG.yaw + (ziel.yaw - SCHRAEG.yaw) * t, pitch: SCHRAEG.pitch + (ziel.pitch - SCHRAEG.pitch) * t }, { boden: true, fest: true });
-  };
+// Auflösung in Bewegung: Das Netz faltet sich zum Würfel und dreht sich. Läuft, solange das Bild zu sehen ist.
+function netzFilm(c) {
+  const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2), at = (ms) => netzBild(c.p, ease(clamp((ms - 500) / 2200, 0, 1)), Math.max(0, ms - 3100) / 22);
   const s = raumPic(at(calm.matches ? 3000 : 0), 'raumPic film');
   if (calm.matches) return s;
   const t0 = performance.now();
@@ -137,19 +250,6 @@ function raumFilm(c) {
   };
   requestAnimationFrame(step);
   return s;
-}
-
-// Kästchen für den „Satz mit Geheimfach“. stufe = wie viele Tipps schon zu sehen sind.
-export function geheimfach({ tipps, laenge }, stufe, loesung, weg) {
-  const node = el('div', 'fach'), row = el('div', 'kästchen'), text = loesung || (stufe > 1 ? tipps[1].at(-1) : '');
-  row.style.setProperty('--len', laenge);
-  for (let i = 0; i < laenge; i++) row.append(el('span', text[i] ? 'voll' : '', text[i] || ''));
-  row.setAttribute('aria-label', `${laenge} Buchstaben`);
-  const p = el('p', 'hint');
-  if (weg) weg.split('*').forEach((x, i) => p.append(i % 2 ? el('b', '', x) : x));
-  else p.textContent = stufe ? tipps[0] : 'Ein Teil vom Satz beschreibt das Wort, der andere versteckt es.';
-  node.append(row, p);
-  return node;
 }
 
 // Werkbank mit Rezept für normale Fragen
@@ -182,65 +282,57 @@ function textBox(placeholder, hintText, submit) {
   return { node, read: () => input.value.trim() || null, focus: () => input.focus({ preventScroll: true }) };
 }
 
-// Fünf Dinge fallen in zufälliger Spalte. Alle bekommen dieselbe Reihenfolge (seed).
-const KORB = 0.8; // Höhe der Körbe im Feld
-const FENSTER = 200; // so viele ms zu früh oder zu spät zählt noch als gefangen
-function fangen(c, { submit }) {
-  const { e: ding, dur, seed } = c.p, node = el('div', 'fang'), bahn = el('div', 'bahn'), was = el('b', 'fangText'), punkte = el('div', 'fangPunkte'), werte = [];
-  let s = seed || 1, raf = 0, timer = 0, los = false, flug = null, letzte = -1;
-  const rnd = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+// Reaktions-Duell: 3, 2, 1, dann nach zufälliger Wartezeit Grün. Alle Geräte laufen nach derselben Uhr (left)
+// und mit denselben Pausen (seed), gemessen wird aber auf dem eigenen Gerät: Langsames WLAN ist kein Nachteil.
+function duell(c, { submit, left }) {
+  const R = REAKTION, node = el('div', 'duell'), feld = el('button', 'ampel'), gross = el('b'), klein = el('span'), runden = el('div', 'duellRunden'), werte = [];
+  feld.type = 'button';
+  feld.append(gross, klein);
+  node.append(feld, runden);
+  const null0 = performance.now() - (c.time - left());
+  let seed = c.p.seed || 1, raf = 0, stand = '', gruen = 0;
+  const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   rnd(); rnd();
-  const plan = Array.from({ length: 5 }, () => { let x; do x = Math.floor(rnd() * 3); while (x === letzte && rnd() < 0.6); letzte = x; return { x, warte: 450 + rnd() * 1300 }; });
-  const spalten = [0, 1, 2].map(() => { const d = el('div', 'spalte'); d.append(el('span', 'korb', '🧺')); bahn.append(d); return d; });
-  const dots = plan.map(() => { const i = el('i'); punkte.append(i); return i; });
-  const start = button('btn big', 'Start', () => {});
-  bahn.append(was, start);
-  node.append(bahn, punkte, el('p', 'hint', 'Tippe in die richtige Spalte, genau wenn es im Korb ankommt. Nur ein Versuch pro Stück.'));
-  const sag = (text, gut) => { was.textContent = text; was.className = `fangText ${gut ? 'gut' : 'schlecht'}`; was.style.animation = 'none'; void was.offsetWidth; was.style.animation = ''; };
-  const next = () => {
-    if (werte.length === 5) { timer = setTimeout(submit, 900); return; }
-    const p = plan[werte.length];
-    timer = setTimeout(() => {
-      const item = el('span', 'ding', ding);
-      spalten[p.x].append(item);
-      flug = { x: p.x, item, t0: performance.now() };
-      fall();
-    }, p.warte);
+  let at = R.vorlauf;
+  const plan = Array.from({ length: R.runden }, () => { const start = at, los = start + 3 * R.schritt + 900 + rnd() * 2600; at = los + R.max + R.pause; return { start, los }; });
+  const felder = plan.map((_, i) => { const d = el('span', '', `Runde ${i + 1}`); runden.append(d); return d; });
+  const zeige = (neu, a, b) => { if (stand === neu) return false; stand = neu; feld.dataset.stand = neu.split(' ')[0]; gross.textContent = a; klein.textContent = b; return true; };
+  // Zeiten überleben ein Neuladen der Seite
+  const merk = `kd-finger-${c.p.seed}`, lesen = () => { try { return JSON.parse(sessionStorage.getItem(merk)) || []; } catch { return []; } };
+  const eintragen = (x, leise) => {
+    const i = werte.length;
+    werte.push(x);
+    try { sessionStorage.setItem(merk, JSON.stringify(werte)); } catch { /* privater Modus */ }
+    gruen = 0;
+    felder[i].textContent = x === -1 ? 'Frühstart' : x === null ? 'verpasst' : `${x} ms`;
+    felder[i].className = x > 0 ? 'gut' : 'schlecht';
+    if (leise) { /* schon gezeigt */ } else if (x > 0) { zeige('gut', `${x} ms`, x < 230 ? 'Blitzschnell!' : x < 300 ? 'Stark!' : x < 400 ? 'Geht noch schneller.' : 'Warst du kurz weg?'); play('catch'); }
+    else { zeige('schlecht', x === -1 ? 'Zu früh!' : 'Verpasst!', `Zählt wie ${R.max} ms.`); play('crash'); }
+    if (werte.length === R.runden) setTimeout(submit, 1100);
   };
-  const fall = () => {
-    if (!flug) return;
-    // Wird im Fallen schneller, bei t = 1 ist es genau am Korb.
-    const t = (performance.now() - flug.t0) / dur, y = (0.35 * t + 0.65 * t * t) * KORB;
-    flug.item.style.transform = `translate(-50%, ${y * bahn.clientHeight}px) translateY(-50%) rotate(${t * 220 * (flug.x - 0.9)}deg)`;
-    if ((t - 1) * dur > FENSTER) return fertig(null, 'Zu spät!');
-    raf = requestAnimationFrame(fall);
+  const lauf = () => {
+    raf = requestAnimationFrame(lauf);
+    const t = performance.now() - null0, i = werte.length, p = plan[i];
+    if (!p) return;
+    if (gruen) { if (performance.now() - gruen >= R.max) eintragen(null); return; }
+    if (t >= p.los) { zeige(`gruen ${i}`, 'JETZT!', 'Tippen!'); gruen = performance.now(); return; }
+    const n = Math.floor((t - p.start) / R.schritt);
+    if (n < 0) { if (!i) zeige('bereit', 'Finger bereit', 'Gleich geht es los. Tippe erst bei Grün!'); }
+    else if (n < 3) { if (zeige(`zahl ${i}${n}`, String(3 - n), `Runde ${i + 1} von ${R.runden}`)) { felder[i].className = 'dran'; play('tick'); } }
+    else zeige(`warte ${i}`, 'Warte …', 'Noch nicht!');
   };
-  const fertig = (wert, text) => {
-    cancelAnimationFrame(raf);
-    const { item, x } = flug, ok = wert !== null;
-    flug = null;
-    dots[werte.length].className = !ok ? 'weg' : Math.abs(wert) < 50 ? 'top' : 'ok';
-    werte.push(wert);
-    sag(text, ok);
-    play(ok ? 'catch' : 'crash');
-    if (ok) { item.classList.add('drin'); spalten[x].firstChild.classList.add('hüpf'); setTimeout(() => spalten[x].firstChild.classList.remove('hüpf'), 260); } else { item.textContent = '💥'; item.classList.add('platt'); }
-    setTimeout(() => item.remove(), 480);
-    next();
+  const druck = (e) => {
+    const wann = e.timeStamp > 0 ? e.timeStamp : performance.now();
+    if (gruen) { const ms = Math.round(wann - gruen); eintragen(ms < R.zuFrueh ? -1 : Math.min(ms, R.max)); } else if (stand.startsWith('warte')) eintragen(-1);
   };
-  const tipp = (x) => {
-    if (!flug) return;
-    const d = Math.round(performance.now() - flug.t0 - dur);
-    if (x !== flug.x) fertig(null, 'Falscher Korb!');
-    else if (Math.abs(d) > FENSTER) fertig(null, 'Viel zu früh!');
-    else fertig(d, Math.abs(d) < 20 ? 'Perfekt!' : `${Math.abs(d)} ms zu ${d < 0 ? 'früh' : 'spät'}`);
-  };
-  const go = () => { if (los) return; los = true; start.remove(); play('open'); sag('Achtung …', true); next(); };
-  start.onclick = go;
-  bahn.addEventListener('pointerdown', (e) => { if (!los || !e.isPrimary) return; e.preventDefault(); const r = bahn.getBoundingClientRect(); tipp(clamp(Math.floor((e.clientX - r.left) / r.width * 3), 0, 2)); });
-  const key = (e) => { const x = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 1, ArrowRight: 2, 1: 0, 2: 1, 3: 2 }[e.key]; if (x === undefined || !los || e.repeat) return; e.preventDefault(); tipp(x); };
-  addEventListener('keydown', key);
-  // Zeit um: Was noch nicht gefallen ist, zählt als verpasst.
-  return { node, self: true, read: () => (los ? [...werte, ...Array(5 - werte.length).fill(null)] : null), stop: () => { cancelAnimationFrame(raf); clearTimeout(timer); flug = null; removeEventListener('keydown', key); } };
+  feld.addEventListener('pointerdown', (e) => { if (!e.isPrimary) return; e.preventDefault(); druck(e); });
+  const taste = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); druck(e); } };
+  addEventListener('keydown', taste);
+  // Seite neu geladen: Was schon vorbei ist, gilt als verpasst.
+  for (const x of lesen().slice(0, R.runden)) eintragen(x, true);
+  plan.forEach((p, i) => { if (i >= werte.length && performance.now() - null0 > p.los + 250) eintragen(null, true); });
+  lauf();
+  return { node, self: true, read: () => (werte.length ? [...werte, ...Array(R.runden - werte.length).fill(null)] : null), stop: () => { cancelAnimationFrame(raf); removeEventListener('keydown', taste); } };
 }
 
 function aussuchen(c) {
@@ -250,18 +342,17 @@ function aussuchen(c) {
     const b = button('raumKarte', '', () => { pick = i; play('tick'); list.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i))); });
     b.setAttribute('aria-pressed', 'false');
     b.setAttribute('aria-label', `Möglichkeit ${'ABCD'[i]}`);
-    b.append(el('i', '', 'ABCD'[i]), moeglich(c, opt));
+    b.append(el('i', '', 'ABCD'[i]), wuerfel(c, opt));
     row.append(b);
     return b;
   });
-  node.append(vorlage(c), row);
+  node.append(raumPic(netzBild(c.p), 'raumPic'), row);
   return { node, read: () => pick };
 }
 
 const BUILD = {
-  fang: fangen,
+  reaktion: duell,
   netz: aussuchen,
-  figur: aussuchen,
 
   tee(c, { submit, left }) {
     const b = textBox('Dein Teekesselchen', '', submit), node = el('div', 'tee'), liste = el('ul', 'teeTipps'), wert = b.node.lastChild;
@@ -390,48 +481,28 @@ const BUILD = {
     return { node, read: () => (touched ? [...v] : null) };
   },
 
-  karte(c) {
-    const key = KARTEN[c.p.map] ? c.p.map : 'welt', m = KARTEN[key], node = el('div', 'kartenFeld'), map = mapPic(key), zoomable = key === 'welt';
-    let spot = null, zoom = 1, box = [0, 0, m.w, m.h], mark = null;
-    const back = button('btn small alt', 'Ganze Karte', () => { zoom = 1; view(); });
-    const hint = el('p', 'hint', zoomable ? 'Tippen zoomt ran, dann den Pin genau setzen.' : 'Tippe auf die Karte, um deinen Pin zu setzen.');
-    const view = () => {
-      const w = m.w / zoom, h = m.h / zoom;
-      box = zoom === 1 ? [0, 0, m.w, m.h] : [clamp(spot[0] - w / 2, 0, m.w - w), clamp(spot[1] - h / 2, 0, m.h - h), w, h];
-      map.setAttribute('viewBox', box.join(' '));
-      back.hidden = zoom === 1;
-      draw();
-    };
-    const draw = () => {
-      mark?.remove();
-      if (!spot) return;
-      // Pin bleibt auf jedem Gerät gleich groß
-      const k = box[2] / (map.getBoundingClientRect().width || 600) * 0.9;
-      mark = pin(spot[0], spot[1], k, c.color);
-      map.append(mark);
-    };
-    const put = (e) => {
-      const r = map.getBoundingClientRect();
-      spot = [clamp(box[0] + (e.clientX - r.left) / r.width * box[2], 0, m.w), clamp(box[1] + (e.clientY - r.top) / r.height * box[3], 0, m.h)];
-    };
-    let drag = false;
-    map.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      put(e);
-      if (zoomable && zoom === 1) { zoom = 4; view(); hint.textContent = 'Passt noch nicht? Tipp nochmal oder zieh den Pin.'; } else { drag = true; map.setPointerCapture(e.pointerId); draw(); }
-      play('tick');
+  karte(c, { face }) {
+    const key = KARTEN[c.p.map] ? c.p.map : 'welt', node = el('div', 'kartenFeld');
+    let spot = null;
+    const karte = atlas(key, {
+      male: (g, k) => { if (spot) g.append(pin(...spot, k, c.color, face)); },
+      griff: () => spot,
+      tipp: (p, zieht) => {
+        spot = karte.klemmen(p);
+        if (zieht) return karte.neu();
+        play('tick');
+        hint.textContent = 'Passt nicht? Nochmal tippen oder Pin ziehen.';
+        // Auf der Weltkarte ist ein Finger so groß wie Frankreich, also gleich näher ran.
+        if (key === 'welt' && karte.zoom() < 2.5) karte.fliegen(...spot, 4); else karte.neu();
+      },
     });
-    map.addEventListener('pointermove', (e) => { if (drag) { put(e); draw(); } });
-    for (const t of ['pointerup', 'pointercancel']) map.addEventListener(t, () => { drag = false; });
-    const foot = el('div', 'kartenFuss');
-    foot.append(hint, back);
-    back.hidden = true;
+    const hint = el('p', 'hint', 'Tippen setzt den Pin, ziehen schiebt.');
     if (c.p.logo) {
       const brand = el('div', 'marke');
       brand.append(logo(c.p.logo, '#f4f5fa'), el('b', '', c.p.name));
       node.append(brand);
     }
-    node.append(map, foot);
+    node.append(karte.node, hint);
     return { node, read: () => (spot ? fromMap(key, ...spot) : null) };
   },
 
@@ -523,15 +594,15 @@ export function feld(c, opts) {
 
 // Großes Bild mit der richtigen Lösung, oder null
 export function loesung(c, color, names, face) {
-  if (c.kind === 'netz' || c.kind === 'figur') {
+  if (c.kind === 'netz') {
     const node = el('div', 'raum'), row = el('div', 'raumWahl');
     c.p.opts.forEach((opt, i) => {
       const d = el('div', `raumKarte${c.mix[i] === 0 ? ' echt' : ''}`), faces = el('span', 'stimmen');
       faces.append(...c.tries.filter((t) => t.v === i).map((t) => el('span', `face c${color(t.who)}`, face(t.who))));
-      d.append(el('i', '', 'ABCD'[i]), moeglich(c, opt), faces);
+      d.append(el('i', '', 'ABCD'[i]), wuerfel(c, opt), faces);
       row.append(d);
     });
-    node.append(raumFilm(c), row);
+    node.append(netzFilm(c), row);
     return node;
   }
   if (c.kind === 'tee') {
@@ -563,21 +634,25 @@ export function loesung(c, color, names, face) {
     return l;
   }
   if (c.kind === 'karte' || c.kind === 'land') {
-    const key = KARTEN[c.p.map] ? c.p.map : 'welt', map = mapPic(key), pins = c.tries.filter((t) => t.v).map((t) => [toMap(key, t.v), color(t.who)]);
-    if (c.kind === 'land') map.append(svg('path', { class: 'ziel', d: c.t.rings.map((r) => `M${r.map(([lon, lat]) => toMap(key, [lat, lon]).map((x) => x.toFixed(1)).join(' ')).join('L')}Z`).join('') }));
-    // So weit ranzoomen, dass alle Pins und das Ziel zu sehen sind
-    const m = KARTEN[key], goal = c.kind === 'land' ? c.t.rings.flat().map(([lon, lat]) => toMap(key, [lat, lon])) : [toMap(key, c.t)];
-    const all = [...goal, ...pins.map((p) => p[0])], xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-    const w = clamp(Math.max(Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * m.w / m.h) * 1.5, m.w / 4, m.w), h = w * m.h / m.w;
-    map.setAttribute('viewBox', [clamp((Math.max(...xs) + Math.min(...xs) - w) / 2, 0, m.w - w), clamp((Math.max(...ys) + Math.min(...ys) - h) / 2 - h * 0.06, 0, m.h - h), w, h].join(' '));
-    const k = Math.max(w / 560, h / 270);
-    if (c.kind === 'karte') {
-      const [x, y] = toMap(key, c.t);
-      for (const [p] of pins) map.append(svg('path', { d: `M${p[0]} ${p[1]}L${x} ${y}`, class: 'weg', 'stroke-width': 2 * k, 'stroke-dasharray': `${6 * k} ${5 * k}` }));
-      map.append(svg('path', { d: star(x, y, 13 * k), class: 'stern', 'stroke-width': 2 * k }));
-    }
-    for (const [p, col] of pins) map.append(pin(p[0], p[1], k * 0.8, col));
-    return map;
+    const key = KARTEN[c.p.map] ? c.p.map : 'welt', pins = c.tries.filter((t) => t.v).map((t) => [toMap(key, t.v), color(t.who), face(t.who)]);
+    const rand = c.kind === 'land' ? c.t.rings.map((r) => r.map(([lon, lat]) => toMap(key, [lat, lon]))) : null, ziel = rand ? null : toMap(key, c.t);
+    // So öffnen, dass alle Pins und das Ziel zu sehen sind
+    const all = [...(rand ? rand.flat() : [ziel]), ...pins.map((p) => p[0])], xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+    return atlas(key, {
+      start: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+      male(g, k) {
+        if (rand) g.append(svg('path', { class: 'ziel', d: rand.map((r) => `M${r.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}Z`).join('') }));
+        else {
+          for (const [p] of pins) g.append(svg('path', { d: `M${p.join(' ')}L${ziel.join(' ')}`, class: 'weg', 'stroke-width': 2 * k, 'stroke-dasharray': `${6 * k} ${5 * k}` }));
+        }
+        for (const [p, col, f] of pins) g.append(pin(p[0], p[1], k * 0.9, col, f));
+        if (ziel) {
+          const t = svg('text', { class: 'ortsname', x: ziel[0], y: ziel[1] + 30 * k, 'font-size': 17 * k, 'stroke-width': 4 * k, 'text-anchor': 'middle' });
+          t.textContent = c.solution;
+          g.append(svg('path', { d: star(...ziel, 13 * k), class: 'stern', 'stroke-width': 2 * k }), t);
+        }
+      },
+    }).node;
   }
   return null;
 }
@@ -585,9 +660,9 @@ export function loesung(c, color, names, face) {
 // Kleines Bild neben der Antwort eines Spielers
 export function mini(c, t) {
   if (!t.v) return null;
-  if (c.kind === 'fang') {
+  if (c.kind === 'reaktion') {
     const s = svg('svg', { viewBox: '0 0 46 46' });
-    t.v.forEach((x, i) => s.append(svg('rect', { x: 2 + i * 9, y: x === null ? 34 : 4 + Math.abs(x) / DANEBEN * 30, width: 6, height: x === null ? 8 : 38 - Math.abs(x) / DANEBEN * 30, rx: 2, fill: x === null ? '#ff6b6b' : Math.abs(x) < 50 ? '#45e39a' : '#ffc53d' })));
+    t.v.forEach((x, i) => { const h = x > 0 ? clamp(x / 600, 0.1, 1) * 38 : 38; s.append(svg('rect', { x: 4 + i * 14, y: 42 - h, width: 10, height: h, rx: 2, fill: x > 0 ? (x < 300 ? '#45e39a' : '#ffc53d') : '#ff6b6b' })); });
     return s;
   }
   if (c.kind === 'farbe') return logo(c.p.logo, css(t.v));
