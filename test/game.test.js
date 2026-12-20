@@ -81,7 +81,7 @@ test('Richtig gibt volle Punkte, falsch kostet 50 %, Klau gibt volle Punkte', ()
   assert.equal(g.s.phase, 'buzz');
   g.buzz(b.id, g.s.qid, 2, 300);
   g.answer(b.id, g.s.qid, right());
-  assert.equal(b.score, 500);
+  assert.equal(b.score, 250, 'klauen bringt die Hälfte');
   assert.equal(g.s.phase, 'reveal');
   assert.ok(g.view().cur.solution);
   wait(TIMES.reveal + 100);
@@ -118,7 +118,7 @@ test('Host kann Bewertungen umdrehen', () => {
   g.answer(a.id, g.s.qid, 'Quatsch');
   g.buzz(b.id, g.s.qid, 1, 10); g.buzz(others()[1].id, g.s.qid, 1, 50);
   g.answer(b.id, g.s.qid, right());
-  assert.deepEqual([a.score, b.score], [-100, 200]);
+  assert.deepEqual([a.score, b.score], [-100, 100]);
   g.overrule(0);
   assert.deepEqual([a.score, b.score], [200, 0]);
   g.overrule(0);
@@ -209,4 +209,19 @@ test('Wer das Spiel verlässt, hält niemanden auf und behält seine Punkte', ()
   const host = g.s.players.find((x) => x.host);
   g.leave(host.id);
   assert.equal(host.online, true);
+});
+
+test('Klauen: richtig +50 %, falsch −50 %, auch wenn der Host umdreht und auf Board 2', () => {
+  const { g, others } = setup(2);
+  g.s.board = 1;
+  const a = g.turnPlayer, [b] = others();
+  g.pick(a.id, 0, 3);
+  g.answer(a.id, g.s.qid, 'Quatsch');
+  g.buzz(b.id, g.s.qid, 1, 10);
+  g.answer(b.id, g.s.qid, 'auch Quatsch');
+  assert.deepEqual([a.score, b.score], [-500, -500]);
+  g.overrule(1);
+  assert.deepEqual([a.score, b.score], [-500, 500]);
+  g.overrule(1);
+  assert.deepEqual([a.score, b.score], [-500, -500]);
 });

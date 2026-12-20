@@ -1,5 +1,5 @@
 import { CATEGORIES } from './questions.js';
-import { Game, TIMES, VALUES } from './engine.js';
+import { Game, TIMES, VALUES, gain } from './engine.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
 import { play, unlock, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm } from './fx.js';
 
@@ -423,7 +423,7 @@ function drawCard(old) {
     $('answer').value = '';
     $('answer').disabled = false;
     submitted = '';
-    $('answer').placeholder = c.steal ? 'Schnell, deine Antwort!' : 'Deine Antwort';
+    $('answer').placeholder = c.steal ? `Schnell! Es geht um ${points(gain(c, true))}` : 'Deine Antwort';
     $('answer').focus({ preventScroll: true });
   }
   if (answering && !my) {
@@ -441,7 +441,7 @@ function drawCard(old) {
     const sent = buzzSent === key;
     $('buzz').hidden = out;
     $('buzz').classList.toggle('pressed', sent);
-    $('buzzText').textContent = out ? 'Die anderen dürfen jetzt klauen' : sent ? 'Gebuzzert!' : `Weißt du es? Hol dir ${points(c.value)} Punkte!`;
+    $('buzzText').textContent = out ? 'Die anderen dürfen jetzt klauen' : sent ? 'Gebuzzert!' : `Weißt du es? Klau dir ${points(gain(c, true))} Punkte!`;
   }
 
   // Bisherige Versuche

@@ -33,6 +33,9 @@ export function pickCategories(categories, played, rng) {
   return shuffle(categories, rng).sort((a, b) => last(a) - last(b)).slice(0, 12).map((c) => c.id);
 }
 
+// Geklaute Fragen bringen nur die Hälfte.
+export const gain = (cur, steal) => (steal ? cur.value / 2 : cur.value);
+
 export class Game {
   constructor({ categories, now = () => Date.now(), rng = Math.random, onChange = () => {}, saved = null }) {
     this.byId = new Map(categories.map((c) => [c.id, c]));
@@ -150,7 +153,7 @@ export class Game {
   settle(text, ok) {
     const s = this.s, c = s.cur, p = this.player(c.who);
     // Keine Antwort zählt wie eine falsche.
-    const delta = ok ? c.value : -c.value / 2;
+    const delta = ok ? gain(c, c.steal) : -c.value / 2;
     c.tries.push({ who: c.who, text, ok, delta, steal: c.steal });
     if (p) {
       p.score += delta;
@@ -287,7 +290,7 @@ export class Game {
       c.tries.length = index + 1;
       if (t.delta) count(t, 'wrong', -1);
       t.ok = true;
-      give(t, c.value);
+      give(t, gain(c, t.steal));
       count(t, 'right', 1);
       if (t.steal) count(t, 'steals', 1);
       if (s.cur && s.phase !== 'reveal') { this.buzzes = []; this.buzzCloses = 0; return this.reveal(); }
