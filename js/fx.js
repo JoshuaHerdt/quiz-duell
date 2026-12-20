@@ -5,12 +5,13 @@ export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let ctx = null;
 let master = null;
 let muted = false;
-try { muted = localStorage.getItem('kd-mute') === '1'; } catch { /* privat */ }
+// Stumm gilt nur für diesen Besuch, sonst wundert man sich beim nächsten Mal.
+try { muted = sessionStorage.getItem('kd-stumm') === '1'; localStorage.removeItem('kd-mute'); } catch { /* privat */ }
 
 export const isMuted = () => muted;
 export function setMuted(m) {
   muted = m;
-  try { localStorage.setItem('kd-mute', m ? '1' : '0'); } catch { /* privat */ }
+  try { sessionStorage.setItem('kd-stumm', m ? '1' : '0'); } catch { /* privat */ }
 }
 
 // iOS erlaubt Ton erst nach der ersten Berührung.
@@ -18,6 +19,8 @@ export function unlock() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // iPhone: auch bei Stummschalter an der Seite spielen
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0.35;
@@ -54,8 +57,11 @@ const SOUNDS = {
 };
 
 export function play(name) {
-  if (muted || !ctx || ctx.state !== 'running') return;
-  SOUNDS[name]?.();
+  if (muted || !ctx) return;
+  if (ctx.state === 'running') return void SOUNDS[name]?.();
+  // Nach Anruf, Sperrbildschirm oder App-Wechsel wieder aufwecken
+  const asked = performance.now();
+  ctx.resume().then(() => { if (performance.now() - asked < 400) SOUNDS[name]?.(); }).catch(() => {});
 }
 
 export const buzzPhone = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* egal */ } };

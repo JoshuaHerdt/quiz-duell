@@ -576,11 +576,16 @@ hero.addEventListener('pointerdown', () => {
   confetti(r.left + r.width / 2, r.top + r.height / 3, 26);
   setTimeout(() => hero.classList.remove('pressed'), 180);
 });
-addEventListener('pointerdown', unlock, true);
-addEventListener('keydown', unlock, true);
+// Je nach Browser zählt erst das Loslassen als Berührung.
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, true);
 
-const muteLabel = () => { $('mute').textContent = isMuted() ? 'Ton aus' : 'Ton an'; $('mute').setAttribute('aria-pressed', String(isMuted())); };
-$('mute').onclick = () => { setMuted(!isMuted()); muteLabel(); };
+const muteLabel = () => { const off = isMuted(); $('mute').classList.toggle('off', off); $('mute').setAttribute('aria-pressed', String(!off)); $('mute').title = off ? 'Ton einschalten' : 'Ton ausschalten'; };
+$('mute').onclick = () => {
+  setMuted(!isMuted());
+  muteLabel();
+  play('join');
+  toast(isMuted() ? 'Ton ist jetzt aus.' : 'Ton ist jetzt an.');
+};
 muteLabel();
 
 document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => $(b.dataset.open).showModal(); });
