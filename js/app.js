@@ -400,7 +400,7 @@ function drawLobby(old) {
   $('waitHost').hidden = isHost;
   $('poolLobby').hidden = !isHost;
   $('wishes').hidden = !view.picked?.length;
-  $('wishes').replaceChildren(el('b', '', 'Auf jeden Fall dabei: '), (view.picked || []).join(', '));
+  $('wishes').replaceChildren(el('b', '', 'Auf jeden Fall dabei: '), (view.picked || []).join(' · '));
 }
 const headcount = (x) => x.players.length;
 

@@ -6,11 +6,13 @@ Online-Quiz für 1 bis 6 Leute im Browser. Raum öffnen, Code oder QR teilen, je
 - Antworten werden eingetippt und automatisch bewertet, Tippfehler sind erlaubt
 - Falsch oder keine Antwort kostet 50 %, danach haben die anderen 7 Sekunden zum Buzzern
 - Klauen zählt halb: richtig +50 %, falsch −50 %
+- Fragen-Pool mit 101 Kategorien: bis zu 12 aussuchen, auslosen lassen oder beides mischen
+- 11 Mitmach-Kategorien, bei denen alle gleichzeitig spielen (Schätzen, Logo-Farbe mischen, Pin auf der Karte, Stoppuhr, Zeichnen und mehr): Der Beste bekommt 300 Punkte, der Schlechteste verliert die Hälfte, bei allen anderen passiert nichts
 - Der Host spielt mit und kann im Host-Menü Punkte und Bewertungen ändern
 
 ## Eigene Fragen
 
-Alle Fragen stehen in [`js/questions.js`](js/questions.js), das Format ist dort oben erklärt. Es braucht mindestens 12 Kategorien mit je 4 Fragen.
+Die Fragen liegen nach Themen sortiert in [`js/fragen/`](js/fragen), das Format ist in [`js/questions.js`](js/questions.js) erklärt. Die Mitmach-Kategorien stehen in [`js/fragen/mitmachen.js`](js/fragen/mitmachen.js), ihre Wertung in [`js/mitmachen.js`](js/mitmachen.js). Es braucht mindestens 12 Kategorien mit je 4 Fragen.
 
 ## Lokal starten
 
@@ -23,6 +25,8 @@ npm test    # Spielregeln, Bewertung, Fragenkatalog
 
 Reines HTML, CSS und JavaScript ohne Build. Die Geräte sind direkt per WebRTC verbunden. Das Spiel läuft im Browser des Hosts, der öffentliche [PeerJS](https://peerjs.com)-Server vermittelt nur die Verbindung. Schließt der Host die Seite, pausiert das Spiel, bis er zurückkommt.
 
-Studio, Logo, Intro, Buzzer und die Nahaufnahmen sind in Blender gebaut. Der Pokal ist in Autodesk Fusion konstruiert und in Blender gerendert. Verwendet werden außerdem [PeerJS](https://github.com/peers/peerjs), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) und [flag-icons](https://github.com/lipis/flag-icons) (alle MIT) sowie die Schriften Big Shoulders Display und Figtree (SIL Open Font License).
+Studio, Logo, Intro, Buzzer und die Nahaufnahmen sind in Blender gebaut. Der Pokal ist in Autodesk Fusion konstruiert und in Blender gerendert. Verwendet werden außerdem [PeerJS](https://github.com/peers/peerjs), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) und [flag-icons](https://github.com/lipis/flag-icons) (alle MIT), Logo-Umrisse aus [Simple Icons](https://simpleicons.org) (CC0), Karten aus [Natural Earth](https://www.naturalearthdata.com) (gemeinfrei) sowie die Schriften Big Shoulders Display und Figtree (SIL Open Font License).
+
+Marken und Logos gehören ihren jeweiligen Inhabern und kommen nur als Quizfrage vor.
 
 Inspiriert von Quizshows auf YouTube und Twitch, ohne Verbindung zu deren Machern.

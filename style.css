@@ -248,10 +248,10 @@ input::placeholder { color: #8b91a3; font-weight: 500; }
 
 /* ---- Siegerehrung */
 #final { display: grid; justify-items: center; align-content: center; gap: 10px; text-align: center; }
-.cup { --s: clamp(180px, 32vh, 320px); width: var(--s); height: var(--s); background: url(assets/cup.webp) 0 0 / 600% 400%; animation: cupx .36s steps(6, jump-none) infinite, cupy 1.44s steps(4, jump-none) infinite; }
+.cup { --s: clamp(150px, 24vh, 320px); width: var(--s); height: var(--s); background: url(assets/cup.webp) 0 0 / 600% 400%; animation: cupx .36s steps(6, jump-none) infinite, cupy 1.44s steps(4, jump-none) infinite; }
 @keyframes cupx { from { background-position-x: 0; } to { background-position-x: 100%; } }
 @keyframes cupy { from { background-position-y: 0; } to { background-position-y: 100%; } }
-#winner { font-size: clamp(3.6rem, 12vw, 8rem); line-height: .9; overflow-wrap: anywhere; text-shadow: -8px 0 44px #ff5a1f99, 8px 0 44px #2196ff99; }
+#winner { font-size: clamp(3.4rem, min(12vw, 15vh), 8rem); line-height: .9; overflow-wrap: anywhere; text-shadow: -8px 0 44px #ff5a1f99, 8px 0 44px #2196ff99; }
 .ranking { display: grid; gap: 8px; width: min(640px, 100%); margin-block: 12px; }
 .rank { display: grid; grid-template-columns: 1.6em auto minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 8px 20px; border-radius: var(--r); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 42%, #0d0f16), #0d0f16f0); border: 1px solid var(--c); text-align: left; }
 .rank .place, .rank output { font: 400 2rem/1 var(--show); grid-row: 1 / span 2; }
@@ -404,14 +404,8 @@ dialog .btn { margin-top: 18px; }
   .logoPic { width: 74px; height: 74px; } .slider { height: 38px; } .massPic { height: 40vh; } .block { width: 50vh; }
   .reihe { grid-template-columns: 1fr 1fr; } .reihe .hint { grid-column: 1 / -1; font-size: .85rem; } .chip { min-height: 42px; font-size: 1rem; }
   .kartenFuss { min-height: 0; } .kartenFuss .btn { min-height: 34px; } .hint { font-size: .9rem; } .uhr .start { min-height: 70px; font-size: 2rem; } .jahr { font-size: 2.8rem; } .drei { font-size: 5rem; }
+  .cat small { display: none; }
   .bühne, .crowd { max-height: 58vh; }
-  .card.alle[data-phase=reveal] #cardQ { display: none; }
-  .card.alle[data-phase=reveal] .cardBody { gap: 5px; padding-block: 6px; }
-  .card.alle[data-phase=reveal] .solution { font-size: 1.4rem; } .card.alle[data-phase=reveal] .note { font-size: .9rem; line-height: 1.25; }
-  .card.alle[data-phase=reveal] .btn { min-height: 38px; margin: 0; padding-block: 4px; }
-  .card.alle[data-phase=reveal] :is(.karte, .crowd, .massPic) { max-height: 44vh; } .card.alle[data-phase=reveal] :is(.karte.de, .karte.europa) { height: 44vh; }
-  .card.alle .tries { gap: 4px; } .platz { padding-block: 1px; gap: 8px; } .platz > svg { width: 32px !important; height: 32px !important; } .platz .face { font-size: 1.2rem; } .platz em { font-size: 1.2rem; }
-  .card.alle[data-phase=reveal]:not(:has(.feld:not([hidden]))) .tries { grid-template-columns: 1fr 1fr; width: 100%; }
 }
 
 /* ---- Fragen-Pool */
@@ -434,7 +428,7 @@ dialog .btn { margin-top: 18px; }
 .poolCard:hover { transform: translateY(-3px); } .poolCard:active { transform: scale(.97); }
 .poolCard.alle { background: linear-gradient(170deg, #7a3fd6, #4c1fa3 60%, #341273); box-shadow: inset 0 0 0 1px #a877f5; }
 .poolCard .ico { font-size: 1.8rem; line-height: 1.2; }
-.poolCard b { font: 400 1.35rem/1.08 var(--show); text-transform: uppercase; overflow-wrap: anywhere; hyphens: auto; }
+.poolCard b { font: 400 1.35rem/1.08 var(--show); text-transform: uppercase; overflow-wrap: anywhere; }
 .poolCard small { font-weight: 600; color: #d5def5; }
 .poolCard i { position: absolute; top: 10px; right: 10px; font-style: normal; font-size: .82rem; font-weight: 800; color: #c3cde6; }
 .poolCard[aria-pressed=true] { background: linear-gradient(170deg, #ef3b34, #a5141f); box-shadow: inset 0 0 0 3px #fff; }
@@ -452,6 +446,20 @@ dialog .btn { margin-top: 18px; }
   .pool #poolFind { width: calc(100% - 28px); margin: 0 14px; } .poolThemes { padding-inline: 14px; }
   .poolGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 14px; gap: 8px; } .poolCard { min-height: 112px; padding: 10px 12px; } .poolCard b { font-size: 1.2rem; }
   .pool footer { flex-wrap: wrap; padding-inline: 14px; } .poolState { flex: 1 0 100%; } .pool footer .btn { flex: 1; padding-inline: 8px; }
+}
+
+@media (max-height: 520px) and (min-width: 761px) {
+  .pool[open] { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(200px, 300px); }
+  .pool header { grid-column: 1 / -1; padding: 8px 16px 4px; align-items: center; } .pool header p { display: none; } .pool header h2 { margin: 0; font-size: 1.6rem; }
+  .pool #poolFind { grid-area: 2 / 2; width: auto; min-height: 40px; margin: 4px 16px 4px 0; } .poolThemes { grid-area: 2 / 1; padding: 4px 16px; }
+  .poolGrid, .pool footer { grid-column: 1 / -1; } .poolCard { min-height: 92px; padding: 6px 12px; } .pool footer { padding-block: 6px; } .pool footer .btn { min-height: 40px; padding-block: 4px; }
+  .card.alle[data-phase=reveal] #cardQ { display: none; }
+  .card.alle[data-phase=reveal] .cardBody { gap: 5px; padding-block: 6px; }
+  .card.alle[data-phase=reveal] .solution { font-size: 1.4rem; } .card.alle[data-phase=reveal] .note { font-size: .9rem; line-height: 1.25; }
+  .card.alle[data-phase=reveal] .btn { min-height: 38px; margin: 0; padding-block: 4px; }
+  .card.alle[data-phase=reveal] :is(.karte, .crowd, .massPic) { max-height: 44vh; } .card.alle[data-phase=reveal] :is(.karte.de, .karte.europa) { height: 44vh; }
+  .card.alle .tries { gap: 4px; } .platz { padding-block: 1px; gap: 8px; } .platz > svg { width: 32px !important; height: 32px !important; } .platz .face { font-size: 1.2rem; } .platz em { font-size: 1.2rem; }
+  .card.alle[data-phase=reveal]:not(:has(.feld:not([hidden]))) .tries { grid-template-columns: 1fr 1fr; width: 100%; }
 }
 
 /* ---- Tablet hochkant: Logo oben, beide Seiten darunter */

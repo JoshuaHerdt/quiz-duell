@@ -112,7 +112,7 @@ const plainNumber = {
   clean: (v) => num(v, -1e12, 1e12),
   gap: (v, q) => Math.abs(v - q.t),
   show: (v, q) => unit(q, v, Number.isInteger(v) ? 0 : 1),
-  off: (g, q) => (g ? `${unit(q, g, Number.isInteger(g) ? 0 : 1)} daneben` : 'Volltreffer'),
+  off: (g, q) => (g ? `${de(g, Number.isInteger(g) ? 0 : 1)} daneben` : 'Volltreffer'),
   good: (q) => Math.abs(q.t) * 0.15,
 };
 
