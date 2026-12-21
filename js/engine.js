@@ -39,7 +39,8 @@ export function pickCategories(categories, played, rng, picked = []) {
   const wish = [...new Set(picked)].filter((id) => ids.has(id)).slice(0, ROUND);
   // Ausgelost werden zuerst Kategorien, die am längsten nicht dran waren.
   const last = (c) => played.lastIndexOf(c.id);
-  const pool = shuffle(categories.filter((c) => !wish.includes(c.id)), rng).sort((a, b) => last(a) - last(b)).map((c) => c.id);
+  // Selbst gebaute Kategorien kommen nur dran, wenn der Host sie aussucht.
+  const pool = shuffle(categories.filter((c) => !wish.includes(c.id) && !c.eigen), rng).sort((a, b) => last(a) - last(b)).map((c) => c.id);
   const isAll = (id) => !!categories.find((c) => c.id === id).all;
   const free = ROUND - wish.length, joint = pool.filter(isAll).slice(0, Math.min(free, Math.max(0, 3 - wish.filter(isAll).length)));
   const solo = pool.filter((id) => !isAll(id)).slice(0, free - joint.length);
@@ -52,12 +53,16 @@ export function pickCategories(categories, played, rng, picked = []) {
 export const gain = (cur, steal) => (steal ? cur.value / 2 : cur.value);
 
 // Mitmach-Felder zählen alle gleich viel, außer sie werden nach unten hin schwerer (stufen).
-export const worth = (cat, row) => (cat.all && !cat.stufen ? ALL_VALUE : VALUES[row]);
+// Selbst gebaute Kategorien bringen ihre eigenen Punkte mit (werte).
+export const worth = (cat, row) => cat.werte?.[row] ?? (cat.all && !cat.stufen ? ALL_VALUE : VALUES[row]);
 
 export class Game {
   constructor({ categories, now = () => Date.now(), rng = Math.random, onChange = () => {}, saved = null }) {
-    this.byId = new Map(categories.map((c) => [c.id, c]));
-    this.categories = categories;
+    this.categories = [];
+    this.byId = new Map();
+    this.addCategories(categories);
+    // Selbst gebaute Kategorien eines gespeicherten Spiels reisen im Spielstand mit
+    if (saved?.extra) this.addCategories(saved.extra);
     this.now = now;
     this.rng = rng;
     this.onChange = onChange;
@@ -75,6 +80,13 @@ export class Game {
   }
 
   changed() { this.onChange(); }
+  addCategories(list) {
+    for (const c of list) {
+      if (this.byId.has(c.id)) this.categories = this.categories.filter((x) => x.id !== c.id);
+      this.categories.push(c);
+      this.byId.set(c.id, c);
+    }
+  }
   player(id) { return this.s.players.find((p) => p.id === id); }
   get turnPlayer() { return this.player(this.s.order[this.s.turn % Math.max(1, this.s.order.length)]); }
   // Manche Kategorien haben mehr als vier Fragen, dann wird pro Spiel ausgelost (deck).
@@ -136,7 +148,7 @@ export class Game {
     const s = this.s, taken = new Set(s.boards.flat());
     for (const b of s.boards) b.forEach((id, i) => {
       if (this.byId.has(id)) return;
-      const free = shuffle(this.categories.filter((c) => !c.all && !taken.has(c.id)), this.rng)[0].id;
+      const free = shuffle(this.categories.filter((c) => !c.all && !c.eigen && !taken.has(c.id)), this.rng)[0].id;
       taken.add(free);
       b[i] = free;
       for (const x of [s.cur, s.last]) if (x?.cat === id) x.cat = free;
@@ -156,6 +168,8 @@ export class Game {
     const ids = pickCategories(this.categories, played, this.rng, s.picked);
     s.picked = [];
     s.boards = [ids.slice(0, 6), ids.slice(6, 12)];
+    s.extra = ids.map((id) => this.byId.get(id)).filter((c) => c.eigen);
+    s.startedAt = this.now();
     s.deck = Object.fromEntries(ids.filter((id) => this.byId.get(id).items.length > 4).map((id) => [id, this.draw(this.byId.get(id))]));
     s.players.forEach((p) => Object.assign(p, { score: 0, right: 0, wrong: 0, steals: 0 }));
     s.order = shuffle(s.players.map((p) => p.id), this.rng);
@@ -472,11 +486,11 @@ export class Game {
     const s = this.s, c = s.cur, q = this.question();
     const tries = (x) => x.tries.map((t) => ({ ...t }));
     return {
-      phase: s.phase, size: s.size, board: s.board, used: s.used, qid: s.qid,
+      phase: s.phase, size: s.size, board: s.board, used: s.used, qid: s.qid, started: s.startedAt || 0,
       left: s.until ? Math.max(0, s.until - this.now()) : 0,
       turn: s.phase === 'lobby' ? null : this.turnPlayer?.id ?? null,
       players: s.players.map(({ token, awaySince, ...p }) => p),
-      cats: s.boards[s.board].map((id) => { const k = this.byId.get(id); return { name: k.name, icon: k.icon, all: !!k.all, stufen: !!k.stufen }; }),
+      cats: s.boards[s.board].map((id) => { const k = this.byId.get(id); return { name: k.name, icon: k.icon, all: !!k.all, stufen: !!k.stufen, werte: k.werte || null, von: k.von || '' }; }),
       picked: ['lobby', 'final'].includes(s.phase) ? (s.picked || []).map((id) => this.byId.get(id).name) : [],
       cur: c && {
         col: c.col, row: c.row, value: c.value, who: c.who, steal: c.steal, round: c.round || 0, tries: tries(c),

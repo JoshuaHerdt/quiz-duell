@@ -31,15 +31,20 @@
     <section class="door ember" id="createDoor">
       <h2>Spiel erstellen</h2>
       <fieldset class="sizes"><legend>Wie viele spielen mit?</legend><div id="sizes"></div></fieldset>
-      <button id="poolHome" class="btn alt poolBtn" type="button"><span aria-hidden="true">🗂️</span><span>Fragen-Pool</span></button>
       <button id="create" class="btn big" type="button">Raum öffnen</button>
+      <p id="createPool" class="doorNote"></p>
     </section>
     <form class="door ice" id="joinDoor">
       <h2>Spiel beitreten</h2>
       <label class="field"><span>Raumcode</span><input id="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label>
       <button id="join" class="btn big ice" type="submit">Beitreten</button>
     </form>
-    <button class="link" type="button" data-open="rules">So wird gespielt</button>
+    <nav class="menu" aria-label="Menü">
+      <button id="poolHome" class="kachel" type="button" style="--t:#9a5bf5"><span class="ico" aria-hidden="true">🗂️</span><b>Fragen-Pool</b><small class="sub">Kategorien und Sets</small></button>
+      <button id="bauenHome" class="kachel" type="button" style="--t:#2ed3a0"><span class="ico" aria-hidden="true">✏️</span><b>Kategorie bauen</b><small class="sub">Eigene Fragen für alle</small></button>
+      <button id="besteHome" class="kachel" type="button" style="--t:#ffc53d"><span class="ico" aria-hidden="true">🏆</span><b>Bestenliste</b><small class="sub">Die höchsten Punkte</small></button>
+      <button class="kachel" type="button" data-open="rules" style="--t:#22b4ff"><span class="ico" aria-hidden="true">📖</span><b>So wird gespielt</b><small class="sub">In 30 Sekunden erklärt</small></button>
+    </nav>
   </main>
 
   <!-- Warteraum -->
@@ -127,6 +132,7 @@
     <h1 id="winner"></h1>
     <ol id="ranking" class="ranking"></ol>
     <ul id="awards" class="awards"></ul>
+    <p id="bestInfo" class="bestInfo" hidden></p>
     <div class="row"><button id="again" class="btn big" type="button" hidden>Revanche</button><button id="poolFinal" class="btn alt big poolBtn" type="button" hidden><span aria-hidden="true">🗂️</span><span>Fragen-Pool</span></button><button class="btn alt big" type="button" data-leave>Zur Startseite</button></div>
     <p id="waitAgain" class="wait" hidden>Der Host kann eine Revanche starten. Bleib einfach hier.</p>
   </main>
@@ -167,18 +173,54 @@
 
   <dialog id="pool" class="pool" aria-labelledby="poolTitle">
     <header>
-      <div><h2 id="poolTitle">Fragen-Pool</h2><p>Tippe an, was drankommen soll. Die ersten sechs landen auf Board 1.</p></div>
+      <div><h2 id="poolTitle">Fragen-Pool</h2><p id="poolHint">Tippe an, was drankommen soll. Die ersten sechs landen auf Board 1.</p></div>
       <button class="tool" type="button" data-close>Schließen</button>
     </header>
+    <div class="poolSets" role="group" aria-label="Deine Sets"><span>Sets</span><button id="setNew" class="setChip neu" type="button" aria-label="Neues Set">＋ Neues Set</button><div id="setList"></div></div>
     <input id="poolFind" type="text" autocomplete="off" spellcheck="false" placeholder="Kategorie suchen" aria-label="Kategorie suchen">
     <div id="poolThemes" class="poolThemes" role="group" aria-label="Themen"></div>
     <div id="poolGrid" class="poolGrid"><p id="poolNone" hidden>Hier ist nichts. Probier ein anderes Thema.</p></div>
     <footer>
-      <div class="poolState" aria-live="polite"><b id="poolCount"></b><span id="poolInfo"></span><div><i id="poolBar"></i></div></div>
+      <div class="poolState" aria-live="polite"><p><b id="poolCount"></b><span id="poolInfo"></span></p><div id="tray" class="tray"></div></div>
       <button id="poolClear" class="btn alt" type="button">Leeren</button>
       <button id="poolRandom" class="btn alt" type="button">🎲 Zufall</button>
       <button class="btn" type="button" data-close>Fertig</button>
     </footer>
+  </dialog>
+
+  <dialog id="setAsk" class="ask" aria-labelledby="setTitle">
+    <form method="dialog" id="setForm">
+      <h2 id="setTitle">Neues Set</h2>
+      <p id="setText" class="dimText"></p>
+      <label class="field"><span>Name</span><input id="setName" type="text" maxlength="24" autocomplete="off" placeholder="z. B. Gaming-Abend"></label>
+      <div class="row"><button id="setSave" class="btn" type="submit">Speichern</button><button id="setStop" class="btn alt" type="button">Set beenden</button><button id="setDel" class="btn leave" type="button">Löschen</button><button class="btn ghost" type="button" data-close>Abbrechen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="bauen" class="bauen" aria-labelledby="bauenTitle">
+    <header>
+      <div><h2 id="bauenTitle">Kategorie bauen</h2><p>Vier Fragen, eigene Punkte. Danach können alle sie im Fragen-Pool unter „User erstellt“ spielen.</p></div>
+      <button class="tool" type="button" data-close>Schließen</button>
+    </header>
+    <div class="bauenBody">
+      <aside class="meine"><h3>Deine Kategorien</h3><ul id="meineListe"></ul><button id="bauenNeu" class="btn alt small" type="button">＋ Neue Kategorie</button></aside>
+      <form id="bauenForm" class="bauenForm" novalidate>
+        <div class="kopf">
+          <label class="field icon"><span>Icon</span><input id="bIcon" type="text" maxlength="8" autocomplete="off" value="🎯"></label>
+          <label class="field"><span>Name der Kategorie</span><input id="bName" type="text" maxlength="30" autocomplete="off" placeholder="z. B. Unsere Klasse"></label>
+        </div>
+        <div id="bEmojis" class="emojis" aria-label="Icon wählen"></div>
+        <ol id="bFragen" class="bFragen"></ol>
+        <p id="bStatus" class="bStatus" aria-live="polite"></p>
+        <div class="row"><button id="bSave" class="btn big" type="submit">Speichern und teilen</button><button id="bDel" class="btn leave" type="button" hidden>Löschen</button></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="beste" class="beste" aria-labelledby="besteTitle">
+    <header><div><h2 id="besteTitle">Bestenliste</h2><p id="besteNet"></p></div><button class="tool" type="button" data-close>Schließen</button></header>
+    <div id="besteTabs" class="poolThemes" role="group" aria-label="Zeitraum"></div>
+    <ol id="besteListe" class="besteListe"></ol>
   </dialog>
 
   <dialog id="exitAsk" class="ask" aria-labelledby="exitTitle">

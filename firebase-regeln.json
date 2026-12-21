@@ -1,0 +1,42 @@
+{
+  "rules": {
+    "kategorien": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['uid', 'name', 'icon', 'von', 'fragen', 'zeit']) && $id.length <= 24",
+        "uid": { ".validate": "newData.isString()" },
+        "name": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30" },
+        "icon": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "von": { ".validate": "newData.isString() && newData.val().length <= 14" },
+        "zeit": { ".validate": "newData.isNumber() && newData.val() <= now + 86400000" },
+        "fragen": {
+          "$n": {
+            ".validate": "$n.matches(/^[0-3]$/) && newData.hasChildren(['q', 'a', 'p'])",
+            "q": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 240" },
+            "a": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 240" },
+            "p": { ".validate": "newData.isNumber() && newData.val() >= 50 && newData.val() <= 1000" },
+            "note": { ".validate": "newData.isString() && newData.val().length <= 240" },
+            "img": { ".validate": "newData.isString() && newData.val().length <= 400 && newData.val().beginsWith('https://')" },
+            "$anderes": { ".validate": false }
+          }
+        },
+        "$anderes": { ".validate": false }
+      }
+    },
+    "bestenliste": {
+      ".read": true,
+      ".indexOn": ["punkte"],
+      "$id": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.hasChildren(['uid', 'name', 'punkte', 'spieler', 'zeit']) && $id.length <= 48",
+        "uid": { ".validate": "newData.val() === auth.uid" },
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 14" },
+        "punkte": { ".validate": "newData.isNumber() && newData.val() >= -100000 && newData.val() <= 100000" },
+        "spieler": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 6" },
+        "zeit": { ".validate": "newData.isNumber() && newData.val() <= now + 86400000" },
+        "$anderes": { ".validate": false }
+      }
+    }
+  }
+}

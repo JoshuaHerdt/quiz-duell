@@ -2,6 +2,8 @@ import { CATEGORIES, THEMEN } from './questions.js';
 import { Game, ROUND, TIMES, VALUES, gain, pickCategories, worth as baseWorth } from './engine.js';
 import { feld, karteLaden, loesung, mini, werkbank, werkbankFertig } from './felder.js';
 import { KARTEN } from './mitmachen.js';
+import { initBauen, laden, oeffneBauen } from './eigene.js';
+import { nachladen, ladeBestenliste, eintragen, online } from './cloud.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
 import { play, unlock, onBlocked, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm, melody } from './fx.js';
 
@@ -38,55 +40,160 @@ let hushTune = () => {};
 
 // ---------------------------------------------------------------- Fragen-Pool
 
-// Reihenfolge = Reihenfolge im Spiel: 1 bis 6 auf Board 1, 7 bis 12 auf Board 2
-let picks = (store.get(localStorage, 'kd-pool') || []).filter((id) => CATEGORIES.some((c) => c.id === id)).slice(0, ROUND);
+let eigene = [];      // selbst gebaute Kategorien, eigene und die von allen
+const alle = () => [...CATEGORIES, ...eigene];
+const katVon = (id) => CATEGORIES.find((c) => c.id === id) || eigene.find((c) => c.id === id);
+const THEMA_TABS = [['', 'Alle'], ['*', 'Ausgewählt'], ['user', '⭐ User erstellt'], ...Object.entries(THEMEN)];
+
+// Reihenfolge = Reihenfolge im Spiel: 1 bis 6 auf Board 1, 7 bis 12 auf Board 2.
+// Selbst gebaute (u_…) bleiben drin, auch wenn sie noch laden.
+const bekannt = (id) => CATEGORIES.some((c) => c.id === id) || String(id).startsWith('u_');
+let picks = (store.get(localStorage, 'kd-pool') || []).filter(bekannt).slice(0, ROUND);
 let theme = '';
+
+// Sets: gespeicherte Auswahl mit eigenem Namen. Ist eins aktiv, landet jede Änderung darin.
+let sets = (store.get(localStorage, 'kd-sets') || []).filter((x) => x?.id && x.name);
+let aktivSet = sets.some((x) => x.id === store.get(localStorage, 'kd-set-aktiv')) ? store.get(localStorage, 'kd-set-aktiv') : null;
+const saveSets = () => { store.set(localStorage, 'kd-sets', sets); store.set(localStorage, 'kd-set-aktiv', aktivSet); };
 
 function setPicks(list) {
   picks = list;
   store.set(localStorage, 'kd-pool', picks);
+  const aktiv = sets.find((x) => x.id === aktivSet);
+  if (aktiv) { aktiv.picks = [...picks]; saveSets(); }
   game?.setPicked(picks);
   drawPool();
 }
 
-const poolCards = new Map(CATEGORIES.map((c) => {
-  const b = el('button', `poolCard${c.all ? ' alle' : ''}`);
+const poolCards = new Map();
+function poolCard(c) {
+  const b = el('button', `poolCard${c.all ? ' alle' : ''}${c.eigen ? ' eigen' : ''}`);
   b.type = 'button';
-  b.append(el('span', 'ico', c.icon), el('b', '', c.name), el('small', '', THEMEN[c.thema]), el('i'));
+  b.append(el('span', 'ico', c.icon), el('b', '', c.name), el('small', '', c.eigen ? `von ${c.von}${c.offen ? ' · nur hier' : ''}` : THEMEN[c.thema]), el('i'));
   b.onclick = () => {
     if (picks.includes(c.id)) return setPicks(picks.filter((x) => x !== c.id));
     if (picks.length >= ROUND) return toast(`${ROUND} Kategorien sind das Maximum. Nimm erst eine raus.`);
     play('tick');
     setPicks([...picks, c.id]);
   };
-  $('poolGrid').append(b);
-  return [c.id, b];
-}));
+  poolCards.set(c.id, b);
+  return b;
+}
+for (const c of CATEGORIES) $('poolGrid').append(poolCard(c));
+
+// Selbst gebaute Karten kommen vorne in den Pool, sobald sie geladen sind
+function eigeneKarten() {
+  for (const [id, b] of poolCards) if (id.startsWith('u_')) { b.remove(); poolCards.delete(id); }
+  $('poolGrid').prepend(...eigene.map(poolCard));
+  drawPool();
+}
 
 function drawPool() {
   const n = picks.length, played = new Set(store.get(localStorage, 'kd-played') || []), find = $('poolFind').value.trim().toLowerCase();
   let shown = 0;
-  for (const c of CATEGORIES) {
+  for (const c of alle()) {
     const b = poolCards.get(c.id), at = picks.indexOf(c.id);
+    if (!b) continue;
     b.setAttribute('aria-pressed', String(at >= 0));
     b.classList.toggle('zwei', at >= 6);
     b.classList.toggle('alt', played.has(c.id));
     b.lastChild.textContent = at >= 0 ? `Board ${at < 6 ? 1 : 2}` : played.has(c.id) ? 'schon gespielt' : '';
-    b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme && c.auch !== theme) || (find && !`${c.name} ${THEMEN[c.thema]} ${THEMEN[c.auch] || ''}`.toLowerCase().includes(find));
+    b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme && c.auch !== theme) || (find && !`${c.name} ${THEMEN[c.thema] || ''} ${THEMEN[c.auch] || ''} ${c.von || ''}`.toLowerCase().includes(find));
     if (!b.hidden) shown++;
   }
   $('poolNone').hidden = shown > 0;
+  $('poolNone').replaceChildren(theme === 'user' && !find ? 'Noch keine selbst gebauten Kategorien. ' : 'Hier ist nichts. Probier ein anderes Thema. ');
+  if (theme === 'user' && !find) { const b = el('button', 'btn alt small', '✏️ Kategorie bauen'); b.type = 'button'; b.onclick = () => { $('pool').close(); oeffneBauen(); }; $('poolNone').append(b); }
   [...$('poolThemes').children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === theme)));
   $('poolCount').textContent = `${n} von ${ROUND}`;
   $('poolInfo').textContent = !n ? 'Nichts gewählt? Dann lost das Spiel alles aus.' : n === ROUND ? 'Beide Boards sind voll.' : `Die restlichen ${ROUND - n} lost das Spiel aus.`;
-  $('poolBar').style.transform = `scaleX(${n / ROUND})`;
   $('poolClear').disabled = !n;
+  drawTray();
+  drawSets();
   const label = n ? `Fragen-Pool: ${n} gewählt` : 'Fragen-Pool';
-  for (const id of ['poolHome', 'poolLobby', 'poolFinal']) $(id).lastElementChild.textContent = label;
+  for (const id of ['poolLobby', 'poolFinal']) $(id).lastElementChild.textContent = label;
+  const set = sets.find((x) => x.id === aktivSet);
+  $('poolHome').querySelector('.sub').textContent = set ? `Set „${set.name}“ · ${n} gewählt` : n ? `${n} von ${ROUND} gewählt` : `${alle().length} Kategorien und Sets`;
+  $('createPool').replaceChildren(...(n ? [`${n} Kategorie${n === 1 ? '' : 'n'} ausgewählt${set ? ` (Set „${set.name}“)` : ''}. `] : ['Kategorien werden ausgelost. ']));
+  const ändern = el('button', 'link', n ? 'Ändern' : 'Selbst aussuchen');
+  ändern.type = 'button';
+  ändern.onclick = openPool;
+  $('createPool').append(ändern);
 }
 
-for (const [t, text] of [['', 'Alle'], ['*', 'Ausgewählt'], ...Object.entries(THEMEN)]) {
-  const b = el('button', t === 'alle' ? 'alle' : '', text);
+// Die zwölf Plätze unten: so sieht das Spiel aus. Antippen nimmt eine Kategorie raus.
+function drawTray() {
+  $('tray').replaceChildren(...[0, 1].map((board) => {
+    const row = el('div', 'trayRow');
+    row.append(el('span', 'trayLabel', `Board ${board + 1}`));
+    for (let i = board * 6; i < board * 6 + 6; i++) {
+      const id = picks[i], c = id && katVon(id), slot = el('button', `fach${c ? ' voll' : ''}${c?.all ? ' alle' : ''}${c?.eigen ? ' eigen' : ''}`, c ? c.icon : id ? '…' : '');
+      slot.type = 'button';
+      slot.title = c ? `${c.name} (antippen zum Entfernen)` : 'frei, wird ausgelost';
+      slot.setAttribute('aria-label', c ? `${c.name} entfernen` : 'Freier Platz');
+      slot.disabled = !id;
+      if (id) slot.onclick = () => setPicks(picks.filter((x) => x !== id));
+      row.append(slot);
+    }
+    return row;
+  }));
+}
+
+function drawSets() {
+  const set = sets.find((x) => x.id === aktivSet);
+  $('poolHint').textContent = set ? `Set „${set.name}“ ist aktiv: Jede Änderung wird darin gespeichert.` : 'Tippe an, was drankommen soll. Die ersten sechs landen auf Board 1.';
+  $('setList').replaceChildren(...sets.map((x) => {
+    const b = el('button', `setChip${x.id === aktivSet ? ' aktiv' : ''}`);
+    b.type = 'button';
+    b.append(el('b', '', x.name), el('small', '', x.id === aktivSet ? '✎' : String(x.picks.length)));
+    b.onclick = () => {
+      if (x.id === aktivSet) return askSet(x);
+      aktivSet = x.id;
+      saveSets();
+      play('deal');
+      theme = '*';
+      setPicks(x.picks.filter(bekannt).slice(0, ROUND));
+    };
+    return b;
+  }));
+}
+
+let setEdit = null;
+function askSet(x = null) {
+  setEdit = x;
+  $('setTitle').textContent = x ? `Set „${x.name}“` : 'Neues Set';
+  $('setText').textContent = x ? 'Umbenennen, löschen oder beenden. Beim Beenden bleibt deine Auswahl, wird aber nicht mehr ins Set gespeichert.' : picks.length ? `Deine aktuelle Auswahl (${picks.length}) kommt ins Set. Alles, was du danach änderst, wird automatisch mitgespeichert.` : 'Das Set startet leer. Alles, was du jetzt antippst, wird darin gespeichert.';
+  $('setName').value = x?.name || '';
+  $('setStop').hidden = !x;
+  $('setDel').hidden = !x;
+  $('setSave').textContent = x ? 'Umbenennen' : 'Set anlegen';
+  $('setAsk').showModal();
+  $('setName').focus();
+}
+$('setNew').onclick = () => askSet();
+$('setForm').onsubmit = (e) => {
+  e.preventDefault();
+  const name = $('setName').value.replace(/\s+/g, ' ').trim();
+  if (!name) { $('setName').focus(); return; }
+  if (setEdit) setEdit.name = name;
+  else { const x = { id: token().slice(0, 10), name, picks: [...picks] }; sets.push(x); aktivSet = x.id; }
+  saveSets();
+  $('setAsk').close();
+  drawPool();
+  toast(setEdit ? 'Set umbenannt.' : `Set „${name}“ angelegt.`);
+};
+$('setStop').onclick = () => { aktivSet = null; saveSets(); $('setAsk').close(); drawPool(); };
+$('setDel').onclick = () => {
+  if (!setEdit || !confirm(`Set „${setEdit.name}“ löschen? Die Kategorien selbst bleiben.`)) return;
+  sets = sets.filter((x) => x !== setEdit);
+  if (aktivSet === setEdit.id) aktivSet = null;
+  saveSets();
+  $('setAsk').close();
+  drawPool();
+};
+
+for (const [t, text] of THEMA_TABS) {
+  const b = el('button', t === 'alle' ? 'alle' : t === 'user' ? 'user' : '', text);
   b.type = 'button';
   b.dataset.t = t;
   b.onclick = () => { theme = t; drawPool(); $('poolGrid').scrollTop = 0; };
@@ -102,8 +209,22 @@ $('poolRandom').onclick = () => {
   drawPool();
   picks.forEach((id, i) => animate(poolCards.get(id), [{ transform: 'rotateY(90deg) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: i * 45 }));
 };
-for (const id of ['poolHome', 'poolLobby', 'poolFinal']) $(id).onclick = () => { theme = ''; $('poolFind').value = ''; drawPool(); $('pool').showModal(); $('poolGrid').scrollTop = 0; };
+function openPool() { theme = ''; $('poolFind').value = ''; drawPool(); $('pool').showModal(); $('poolGrid').scrollTop = 0; }
+for (const id of ['poolHome', 'poolLobby', 'poolFinal']) $(id).onclick = openPool;
 drawPool();
+
+// Selbst gebaute Kategorien laden (Netz oder Gerät)
+async function eigeneLaden() {
+  try {
+    eigene = await laden();
+    game?.addCategories(eigene);
+    game?.setPicked(picks);
+    eigeneKarten();
+  } catch { /* ohne geht's auch */ }
+}
+initBauen({ toast: (t) => toast(t), name: () => $('name').value.trim(), gespeichert: () => eigeneLaden() });
+$('bauenHome').onclick = oeffneBauen;
+nachladen().finally(eigeneLaden);
 
 // ---------------------------------------------------------------- Start
 
@@ -163,7 +284,7 @@ function host({ code, name, token: tok, saved = null }) {
     }, 120);
   };
   game = new Game({
-    categories: CATEGORIES,
+    categories: alle(),
     saved,
     onChange: () => { save(); publish(); },
   });
@@ -419,6 +540,7 @@ function drawBoard(old) {
       const head = el('h3', c.all ? 'cat alle' : 'cat'), worth = (row) => baseWorth(c, row) * (view.board + 1);
       head.append(el('span', 'ico', c.icon), el('span', '', c.name));
       if (c.all) head.append(el('small', '', 'Alle spielen mit'));
+      else if (c.von) head.append(el('small', '', `von ${c.von}`));
       d.append(head, ...VALUES.map((_, row) => {
         const t = el('button', 'tile', String(worth(row)));
         t.type = 'button';
@@ -723,6 +845,8 @@ function drawFinal() {
   $('again').hidden = !game;
   $('waitAgain').hidden = !!game;
   $('poolFinal').hidden = !game;
+  $('bestInfo').hidden = true;
+  besteNachSpiel();
   play('win');
   const burst = (n) => { if (view?.phase !== 'final' || n < 0) return; confetti(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * 0.35, 80); setTimeout(() => burst(n - 1), 650); };
   burst(5);
@@ -884,6 +1008,65 @@ $('hostLobby').onclick = () => {
   if (!confirm('Spiel abbrechen? Alle Punkte sind dann weg.')) return;
   if (view.size === 1) { store.del(localStorage, 'kd-host'); leave(); } else game.backToLobby();
 };
+
+// ---------------------------------------------------------------- Bestenliste
+
+const WOCHE = 7 * 24 * 60 * 60 * 1000;
+let besteTab = 'immer';
+let besteDaten = { liste: [], netz: false };
+const datum = (t) => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: '2-digit' });
+
+async function besteLaden() {
+  besteDaten = await ladeBestenliste();
+  besteDaten.liste.sort((a, b) => b.punkte - a.punkte);
+  const top = besteDaten.liste[0];
+  $('besteHome').querySelector('.sub').textContent = top ? `Rekord: ${points(top.punkte)} · ${top.name}` : 'Noch leer. Hol dir Platz 1!';
+  return besteDaten;
+}
+
+function drawBeste() {
+  const liste = besteDaten.liste.filter((e) => besteTab === 'immer' || Date.now() - e.zeit < WOCHE).slice(0, 25);
+  $('besteNet').textContent = besteDaten.netz ? 'Für alle gleich. Gespeichert wird am Ende jedes Spiels.' : online() ? 'Gerade kein Netz. Du siehst die Liste von diesem Gerät.' : 'Gespeichert auf diesem Gerät.';
+  [...$('besteTabs').children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === besteTab)));
+  $('besteListe').replaceChildren(...(liste.length ? liste.map((e, i) => {
+    const li = el('li', i < 3 ? `top t${i}` : '');
+    li.append(el('span', 'place', i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}.`), el('b', '', e.name), el('small', '', `${datum(e.zeit)} · ${e.spieler === 1 ? 'solo' : `${e.spieler} Spieler`}`), el('output', '', points(e.punkte)));
+    return li;
+  }) : [el('li', 'leer', besteTab === 'woche' ? 'Diese Woche hat noch niemand gespielt.' : 'Noch keine Einträge. Spiel eine Runde zu Ende!')]));
+}
+for (const [t, text] of [['immer', 'Alle Zeiten'], ['woche', 'Diese Woche']]) {
+  const b = el('button', '', text);
+  b.type = 'button';
+  b.dataset.t = t;
+  b.onclick = () => { besteTab = t; drawBeste(); };
+  $('besteTabs').append(b);
+}
+$('besteHome').onclick = async () => {
+  drawBeste();
+  $('beste').showModal();
+  await besteLaden();
+  drawBeste();
+};
+besteLaden().catch(() => {});
+
+// Am Spielende: Der Host trägt alle ein, danach schaut jedes Gerät, wer es in die Top 25 geschafft hat.
+const spielKennung = () => `${(room?.code || 'solo').replace(/[^A-Z0-9]/gi, '')}${view.started || 0}`;
+async function besteNachSpiel() {
+  const kennung = spielKennung();
+  if (!view.started) return;
+  if (game) {
+    const eintraege = view.players.filter((p) => p.score > 0).map((p) => ({ id: `${kennung}${p.id}`, name: p.name, punkte: p.score, spieler: view.players.length, zeit: Date.now() }));
+    if (eintraege.length) await eintragen(eintraege).catch(() => {});
+  } else await new Promise((r) => setTimeout(r, 2500));
+  const { liste } = await besteLaden();
+  const drin = liste.slice(0, 25).map((e, i) => ({ ...e, platz: i + 1 })).filter((e) => e.id?.startsWith(kennung) || (game && !online() && view.players.some((p) => `${kennung}${p.id}` === e.id)));
+  if (!drin.length || view?.phase !== 'final') return;
+  const bester = drin[0];
+  $('bestInfo').hidden = false;
+  $('bestInfo').textContent = bester.platz === 1 ? `🏆 Neuer Rekord! ${bester.name} steht auf Platz 1 der Bestenliste.` : `🏆 ${drin.map((e) => `${e.name} auf Platz ${e.platz}`).join(', ')} der Bestenliste.`;
+  animate($('bestInfo'), [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.2,.9,.25,1.3)' });
+  if (bester.platz === 1) confetti(innerWidth / 2, innerHeight * 0.3, 120);
+}
 
 // ---------------------------------------------------------------- Kleinkram
 
