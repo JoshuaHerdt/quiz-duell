@@ -3,7 +3,7 @@
 // geschützt wird über die Regeln in firebase-regeln.json. Leer = alles bleibt auf dem Gerät.
 export default {
   // Datenbank-Adresse, z. B. https://quiz-duell-1234-default-rtdb.europe-west1.firebasedatabase.app
-  db: '',
+  db: 'https://quiz-duell-441d4-default-rtdb.europe-west1.firebasedatabase.app',
   // Web-API-Schlüssel, fängt mit AIza an
-  key: '',
+  key: 'AIzaSyBBCR59SAt38uKwD-Ul1Og9syZYvqKqhPk',
 };
