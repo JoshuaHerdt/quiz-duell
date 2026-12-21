@@ -20,6 +20,7 @@ export const TIMES = {
 };
 export const MAX_NAME = 14;
 export const COLORS = 6;
+export const MAX_PLAYERS = 6;
 
 const shuffle = (list, rng) => {
   const a = [...list];
@@ -95,7 +96,9 @@ export class Game {
     }
     if (!clean) return { error: 'Bitte gib einen Namen ein.' };
     if (s.phase === 'final') return { error: 'Dieses Spiel ist schon vorbei.' };
-    if (s.players.length >= s.size) return { error: 'Der Raum ist voll.' };
+    // Mehr Leute als angekündigt? Bis 6 einfach Platz machen.
+    if (s.players.length >= MAX_PLAYERS) return { error: `Der Raum ist voll. Mehr als ${MAX_PLAYERS} gehen nicht.` };
+    if (s.players.length >= s.size) s.size = s.players.length + 1;
     let unique = clean;
     for (let i = 2; s.players.some((x) => x.name.toLowerCase() === unique.toLowerCase()); i++) unique = `${clean.slice(0, MAX_NAME - 2)} ${i}`;
     const taken = new Set(s.players.map((x) => x.color));

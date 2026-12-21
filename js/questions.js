@@ -24,6 +24,7 @@ import alltag from './fragen/alltag.js';
 import sport from './fragen/sport.js';
 import games from './fragen/games.js';
 import helena from './fragen/helena.js';
+import schwer from './fragen/schwer.js';
 
 export const THEMEN = {
   helena: 'Helena´s Vorschläge', alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film und Musik', games: 'Gaming',
@@ -36,7 +37,10 @@ const THEMA = {
   mukke: 'pop', maerchen: 'wort', sport: 'sport', salat: 'wort', amt: 'wort', babys: 'natur', mathe: 'wort', glotze: 'pop',
 };
 
+// 300 und 500 Punkte kommen aus schwer.js: Dort braucht man echtes Fachwissen.
+const hart = (c) => (schwer[c.id] ? { ...c, items: [...c.items.slice(0, 2), ...schwer[c.id]] } : c);
+
 export const CATEGORIES = [
   ...helena, ...runde,
   ...mitmachen.map((c) => (['bauen', 'release'].includes(c.id) ? { ...c, auch: 'games' } : c)), ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...games, ...natur, ...welt, ...alltag, ...sport,
-];
+].map(hart);

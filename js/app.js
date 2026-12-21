@@ -3,7 +3,7 @@ import { Game, ROUND, TIMES, VALUES, gain, pickCategories, worth as baseWorth } 
 import { feld, karteLaden, loesung, mini, werkbank } from './felder.js';
 import { KARTEN } from './mitmachen.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
-import { play, unlock, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm, melody } from './fx.js';
+import { play, unlock, onBlocked, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm, melody } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
 const FACES = ['🦊', '🐥', '🐸', '🐳', '🐷', '🐙'];
@@ -265,7 +265,8 @@ function connect({ code, name, token: tok }) {
     onStatus: (s) => {
       if (net !== mine) return;
       $('offline').hidden = !(s === 'off' && view);
-      if (s === 'missing') { leave(); toast(`Raum ${code} gibt es gerade nicht. Stimmt der Code?`); }
+      if (s === 'search' && !view) $('join').textContent = 'Suche Raum …';
+      if (s === 'missing') { leave(); toast(`Raum ${code} ist nicht erreichbar. Stimmt der Code und ist beim Host die Seite offen?`); }
       if (s === 'failed') { leave(); toast('Das hat nicht geklappt. Prüf dein Internet oder versuch ein anderes WLAN.'); }
     },
   });
@@ -767,7 +768,14 @@ hero.addEventListener('pointerdown', () => {
   setTimeout(() => hero.classList.remove('pressed'), 180);
 });
 // Je nach Browser zählt erst das Loslassen als Berührung.
-for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, true);
+for (const e of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, { capture: true, passive: true });
+// Ton schläft (z. B. nach App-Wechsel): Hinweis, die nächste Berührung holt ihn nach.
+let blockedSaid = -Infinity;
+onBlocked(() => {
+  if (performance.now() - blockedSaid < 15000) return;
+  blockedSaid = performance.now();
+  toast('🔊 Tipp einmal auf den Bildschirm, dann kommt der Ton.');
+});
 
 const muteLabel = () => { const off = isMuted(); $('mute').classList.toggle('off', off); $('mute').setAttribute('aria-pressed', String(!off)); $('mute').title = off ? 'Ton einschalten' : 'Ton ausschalten'; };
 $('mute').onclick = () => {
@@ -878,21 +886,39 @@ $('hostLobby').onclick = () => {
 
 // ---------------------------------------------------------------- Kleinkram
 
-// Bildschirmtastatur: Spielfläche auf den sichtbaren Rest schrumpfen,
-// damit Frage und Antwortfeld immer zu sehen sind (vor allem auf iOS).
+// Bildschirmtastatur: Spielfläche an den sichtbaren Rest über der Tastatur
+// heften, damit Frage und Antwortfeld immer zu sehen sind. iPad/iPhone schieben
+// die Seite beim Tippen hin und her, statt sie kleiner zu machen. Darum hier
+// nicht dagegen scrollen, sondern mitgehen.
 const vv = window.visualViewport;
+const typingIn = () => { const a = document.activeElement; return a && a.closest?.('#card') && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !['range', 'button', 'checkbox', 'radio'].includes(a.type) ? a : null; };
+function keepInView() {
+  const a = typingIn(), card = $('card');
+  if (!a || card.hidden) return;
+  const r = a.getBoundingClientRect(), box = card.getBoundingClientRect(), clock = 44;
+  if (r.bottom > box.bottom - clock) card.scrollTop += r.bottom - box.bottom + clock + 8;
+  else if (r.top < box.top) card.scrollTop -= box.top - r.top + 8;
+}
 function fit() {
-  const typing = document.activeElement?.matches('#answer, .zahl input') && vv.height < 560;
-  document.body.classList.toggle('tight', typing);
-  document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
-  if (view?.cur) scrollTo(0, 0);
+  if (!vv) return;
+  const typing = !!typingIn(), root = document.documentElement;
+  const kb = typing && vv.height < root.clientHeight - 90;
+  document.body.classList.toggle('kb', kb);
+  document.body.classList.toggle('tight', typing && (kb || vv.height < 560));
+  root.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+  root.style.setProperty('--vvtop', `${kb ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`);
+  if (kb) requestAnimationFrame(keepInView);
+  else if (view?.cur && !typing) scrollTo(0, 0);
 }
 if (vv) {
   vv.addEventListener('resize', fit);
-  $('card').addEventListener('focusin', () => setTimeout(fit, 350));
-  $('card').addEventListener('focusout', () => setTimeout(fit, 60));
+  vv.addEventListener('scroll', fit);
+  document.addEventListener('focusin', () => { fit(); setTimeout(fit, 350); setTimeout(fit, 800); });
+  document.addEventListener('focusout', () => setTimeout(fit, 80));
   fit();
 }
+// Hinweise kommen dazu, Karte wächst: Feld trotzdem im Blick behalten.
+setInterval(() => { if (document.body.classList.contains('kb')) keepInView(); }, 300);
 
 let toastTimer = 0;
 function toast(text) {

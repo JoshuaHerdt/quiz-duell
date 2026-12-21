@@ -14,19 +14,72 @@ export function setMuted(m) {
   try { sessionStorage.setItem('kd-stumm', m ? '1' : '0'); } catch { /* privat */ }
 }
 
-// iOS erlaubt Ton erst nach der ersten Berührung.
-export function unlock() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    // iPhone: auch bei Stummschalter an der Seite spielen
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = 0.35;
-    master.connect(ctx.destination);
-  }
-  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+// Browser erlauben Ton erst nach einer Berührung. iOS schläft außerdem nach
+// App-Wechsel, Sperrbildschirm oder Anruf ein und wacht nur bei der nächsten
+// Berührung wieder auf. Darum: bei jeder Berührung wecken, Wichtiges (Melodien,
+// Hörrätsel) aufheben und nachholen, sobald der Ton wieder geht.
+let gestureAt = 0;
+let stuckSince = 0;
+let pending = null;      // { run, at }
+let blockedHook = () => {};
+export const onBlocked = (fn) => { blockedHook = fn; };
+
+function makeContext() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  // iPhone: auch bei Stummschalter an der Seite spielen
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
+  try { ctx?.close(); } catch { /* egal */ }
+  ctx = new AC();
+  master = ctx.createGain();
+  master.gain.value = 0.35;
+  master.connect(ctx.destination);
+  ctx.onstatechange = () => { if (ctx.state === 'running') { stuckSince = 0; flush(); } };
+}
+
+function flush() {
+  if (!pending || !ctx || ctx.state !== 'running') return;
+  const p = pending;
+  pending = null;
+  if (performance.now() - p.at < 25000) p.run();
+}
+
+const running = () => ctx && ctx.state === 'running';
+// Direkt nach einer Berührung darf schon geplant werden, auch wenn der Kontext
+// gerade erst aufwacht. Ohne Berührung würden sich Töne sonst stauen.
+const ready = () => running() || (ctx && performance.now() - gestureAt < 1200);
+
+function wake() {
+  if (!ctx || running()) return;
+  ctx.resume().catch(() => {});
+}
+
+export function unlock(e) {
+  if (e && e.isTrusted === false) return; // nur echte Berührungen wecken den Ton
+  gestureAt = performance.now();
+  // Hängt der Kontext seit der letzten Berührung (bekannter iOS-Fehler), neu bauen.
+  if (!ctx || ctx.state === 'closed' || (stuckSince && gestureAt - stuckSince > 600)) makeContext();
+  if (!ctx) return;
+  if (!running()) {
+    if (!stuckSince) stuckSince = gestureAt;
+    ctx.resume().then(flush).catch(() => {});
+    // Stiller Mini-Ton: Ältere iPads geben den Ton erst damit frei.
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, 22050);
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch { /* egal */ }
+  } else flush();
+}
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+
+// Wichtige Töne: sofort spielen oder aufheben, bis der Ton wieder geht.
+function later(run) {
+  pending = { run, at: performance.now() };
+  wake();
+  blockedHook();
 }
 
 function tone(freq, at, len, { type = 'triangle', vol = 0.5, to = 0 } = {}) {
@@ -60,7 +113,7 @@ const SOUNDS = {
 
 export function play(name) {
   if (muted || !ctx) return;
-  if (ctx.state === 'running') return void SOUNDS[name]?.();
+  if (ready()) { wake(); return void SOUNDS[name]?.(); }
   // Nach Anruf, Sperrbildschirm oder App-Wechsel wieder aufwecken
   const asked = performance.now();
   ctx.resume().then(() => { if (performance.now() - asked < 400) SOUNDS[name]?.(); }).catch(() => {});
@@ -68,11 +121,14 @@ export function play(name) {
 
 // ---- Einzelne Töne und Melodien
 
-const awake = () => !muted && ctx && ctx.state === 'running';
 const WAVE = { sine: 0.55, square: 0.16, sawtooth: 0.2 };
 
 export function ping(hz, len, type = 'sine') {
-  if (!awake()) return;
+  if (muted) return;
+  if (!ctx) makeContext();
+  if (!ctx) return;
+  if (!ready()) return later(() => ping(hz, len, type));
+  wake();
   const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
   o.frequency.value = hz;
@@ -86,7 +142,8 @@ export function ping(hz, len, type = 'sine') {
 }
 
 export function drone(hz, type = 'sine') {
-  if (!awake()) return { set() {}, stop() {} };
+  if (muted || !ctx) return { set() {}, stop() {} };
+  wake();
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
   o.frequency.value = hz;
@@ -103,7 +160,16 @@ export function drone(hz, type = 'sine') {
 // „C4:1 D#4:.5 R:1“ = Note:Schläge. Gibt eine Funktion zum Abbrechen zurück.
 const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export function melody(text, bpm) {
-  if (!awake()) return () => {};
+  if (muted) return () => {};
+  if (!ctx) makeContext();
+  if (!ctx) return () => {};
+  if (!ready()) {
+    let stop = null, off = false;
+    const run = () => { if (!off) stop = melody(text, bpm); };
+    later(run);
+    return () => { off = true; if (pending?.run === run) pending = null; stop?.(); };
+  }
+  wake();
   const bus = ctx.createGain(), beat = 60 / bpm;
   bus.gain.value = 0.9;
   bus.connect(master);

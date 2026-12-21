@@ -42,13 +42,13 @@ test('Keine Antwort einer Frage gilt versehentlich bei den Nachbarfragen', () =>
 });
 
 test('Bewertung verzeiht Tippfehler und ganze Sätze', () => {
-  const yes = [['erdkunde', 1, 'ich glaube das ist Canbera'], ['erdkunde', 0, 'der rein'], ['promis', 2, 'fan gogh'], ['maerchen', 3, 'rumpelstilschen'],
-    ['denken', 1, 'neun'], ['denken', 2, 'auf dem zweiten platz'], ['mathe', 0, 'sechsundfünfzig'], ['mathe', 3, '3.600 Sekunden'], ['mathe', 3, 'dreitausendsechshundert'],
-    ['zeitreise', 2, 'neunzehnhundertzwölf'], ['sprichwort', 0, 'der frühe vogel fängt den wurm'], ['sprichwort', 1, 'wenn die katze weg ist tanzen die mäuse'],
-    ['maerchen', 1, 'Hänsel & Gretel'], ['sport', 2, '42,195'], ['denken', 0, 'jeder monat'], ['all', 1, 'Neil Amstrong'], ['emoji', 2, 'kevin allein zuhause'], ['kohle', 3, '500€'], ['deutschland', 0, 'sechzehn'], ['tanz', 0, '3/4'], ['tanz', 0, 'im 3/4-Takt'], ['tanz', 0, 'dreivierteltakt']];
+  const yes = [['erdkunde', 1, 'ich glaube das ist Canbera'], ['erdkunde', 0, 'der rein'], ['promis', 2, 'marie curi'], ['maerchen', 3, 'hans im glük'],
+    ['denken', 1, 'neun'], ['denken', 2, 'fünf Cent'], ['mathe', 0, 'sechsundfünfzig'], ['mathe', 3, '999'], ['mathe', 3, 'neunhundertneunundneunzig'],
+    ['zeitreise', 2, 'kaiser wilhelm der erste'], ['zeitreise', 3, 'sechzehnhundertachtundvierzig'], ['sprichwort', 0, 'der frühe vogel fängt den wurm'], ['sprichwort', 1, 'wenn die katze weg ist tanzen die mäuse'],
+    ['maerchen', 1, 'Hänsel & Gretel'], ['sport', 2, 'sechs'], ['denken', 0, 'jeder monat'], ['all', 1, 'Neil Amstrong'], ['emoji', 2, 'shuter island'], ['emoji', 3, 'der pate'], ['kohle', 3, 'el salvadore'], ['hauptstadt', 3, 'naypyidaw'], ['deutschland', 0, 'sechzehn'], ['tanz', 0, '3/4'], ['tanz', 0, 'im 3/4-Takt'], ['tanz', 0, 'dreivierteltakt']];
   for (const [c, r, t] of yes) assert.ok(judge(find(c, r), t), `sollte richtig sein: ${t}`);
-  const no = [['erdkunde', 1, 'Sydney oder Canberra'], ['deutschland', 2, '1988'], ['deutschland', 2, '1988 1989'], ['zocken', 2, '3 oder 4'], ['kohle', 0, 'Yuan'],
-    ['erdkunde', 3, 'Malta'], ['mathe', 0, '65'], ['sprichwort', 0, 'vogel'], ['zocken', 3, 'Zelda'], ['labor', 1, 'Silber'], ['sport', 1, 'Tischtennis'], ['tanz', 0, '4/4 Takt'], ['tanz', 1, 'Foxtrott/Discofox']];
+  const no = [['erdkunde', 1, 'Sydney oder Canberra'], ['deutschland', 2, 'Berlin'], ['zeitreise', 2, 'Wilhelm II'], ['zeitreise', 3, '1618'], ['zocken', 2, 'Epona oder Zelda'], ['kohle', 0, 'Yuan'],
+    ['erdkunde', 3, 'Kaspisches Meer'], ['mathe', 0, '65'], ['sprichwort', 0, 'vogel'], ['zocken', 3, 'Luigi'], ['labor', 1, 'Silber'], ['sport', 1, 'Tischtennis'], ['tanz', 0, '4/4 Takt'], ['tanz', 1, 'Foxtrott/Discofox']];
   for (const [c, r, t] of no) assert.ok(!judge(find(c, r), t), `sollte falsch sein: ${t}`);
   assert.deepEqual(readNumbers('1.300'), [1300]);
 });
@@ -169,14 +169,21 @@ test('Allein: falsche Antwort löst sofort auf', () => {
   assert.equal(g.s.phase, 'reveal');
 });
 
-test('Wiederkommen behält Punkte, voller Raum lehnt ab, Rauswurf hält das Spiel am Laufen', () => {
+test('Wiederkommen behält Punkte, Raum wächst bis 6, Rauswurf hält das Spiel am Laufen', () => {
   const { g, ps, wait } = setup(3);
   ps[1].score = 700;
   g.setOnline(ps[1].id, false);
   assert.equal(g.join({ token: 'neu', name: 's1' }).player, ps[1]);
   assert.equal(ps[1].score, 700);
   g.s.size = 3;
-  assert.ok(g.join({ token: 'x', name: 'Zuviel' }).error);
+  // Mehr Leute als angekündigt: Platz wird gemacht, aber nie mehr als 6
+  assert.ok(g.join({ token: 'x', name: 'Extra' }).player);
+  assert.equal(g.s.size, 4);
+  g.join({ token: 'y', name: 'Extra2' });
+  g.join({ token: 'z', name: 'Extra3' });
+  assert.equal(g.s.players.length, 6);
+  assert.ok(g.join({ token: 'w', name: 'Zuviel' }).error);
+  for (const t of ['x', 'y', 'z']) g.kick(g.s.players.find((p) => p.token === t).id);
   while (g.turnPlayer.host) g.skip();
   const gone = g.turnPlayer;
   g.pick(gone.id, 0, 0);

@@ -580,10 +580,12 @@ dialog .btn { margin-top: 18px; }
 
 /* Antwortfeld hat den Fokus und die Tastatur ist offen */
 .tight #game { padding-block: 6px; }
+.kb #game { position: fixed; inset: var(--vvtop, 0px) 0 auto; height: var(--vvh, 100dvh); min-height: 0; z-index: 1; }
+.kb { overscroll-behavior: none; }
 .tight .bar, .tight .turn, .tight .players { display: none; }
 .tight #game, .tight .stage { grid-template-rows: minmax(0, 1fr); }
 .tight .board { visibility: hidden; max-height: 100%; }
-.tight .card { min-height: 0; margin-top: 0; }
+.tight .card { min-height: 0; margin-top: 0; top: 0; max-height: 100%; }
 .tight .card > header { padding: 5px 14px; }
 .tight .cardBody { gap: 8px; padding: 10px 14px; }
 .tight #cardQ { font-size: 1.2rem; max-width: 40ch; }
@@ -710,5 +712,5 @@ dialog .btn { margin-top: 18px; }
   .card[data-phase=reveal]:not(.alle) #cardImg { max-height: 88px; width: auto; } .card[data-phase=reveal]:not(.alle) #cardImg.umriss { height: 88px; }
   .card[data-phase=reveal]:not(.alle) #cardQ { font-size: 1.05rem; } .card[data-phase=reveal]:not(.alle) #tune { display: none; }
   .card:not(.alle) .umriss { height: 120px; } .card:not(.alle) > .cardBody { gap: 10px; }
-  .card:not(.alle) .raster { --z: 38px; padding: 5px; } .card:not(.alle) .flag.photo { max-height: 150px; width: auto; }
+  .card:not(.alle) .raster { --z: 32px; padding: 4px; } .card:not(.alle) .flag.photo { max-height: 150px; width: auto; } .card:not(.alle) .werkbank .hint { font-size: .82rem; line-height: 1.25; }
 }

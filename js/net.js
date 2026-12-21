@@ -18,16 +18,24 @@ export class HostNet {
     this.conns = new Set();
     this.tries = 0;
     this.open();
+    // Zurück aus dem Hintergrund (iPad als Host): sofort wieder erreichbar sein.
+    this.wake = () => { if (document.visibilityState === 'visible' && this.peer?.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* egal */ } } };
+    document.addEventListener('visibilitychange', this.wake);
     this.timer = setInterval(() => {
       const now = Date.now();
       for (const c of this.conns) if (now - c.seen > SILENT) this.drop(c);
-      if (this.peer && this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect();
+      if (this.peer && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* gleich nochmal */ } }
     }, 2000);
   }
 
   open() {
     const peer = this.peer = makePeer(PREFIX + this.code);
-    peer.on('open', () => { this.tries = 0; this.onReady(this.code); });
+    peer.on('open', () => {
+      this.tries = 0;
+      // Ab jetzt kennen die anderen diesen Code: nie mehr still einen neuen nehmen.
+      this.resume = true;
+      this.onReady(this.code);
+    });
     peer.on('connection', (conn) => {
       conn.seen = Date.now();
       this.conns.add(conn);
@@ -44,7 +52,8 @@ export class HostNet {
       if (this.closed) return;
       if (e.type === 'unavailable-id') {
         peer.destroy();
-        if (this.resume && this.tries++ < 20) return void setTimeout(() => this.open(), 2000);
+        // Der Server hält den alten Eintrag noch kurz fest (z. B. nach Standby): warten.
+        if (this.resume && this.tries++ < 40) return void setTimeout(() => !this.closed && this.open(), 2000);
         if (!this.resume) { this.code = newCode(); return this.open(); }
       }
       if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && this.tries++ < 20) {
@@ -64,7 +73,7 @@ export class HostNet {
 
   send(conn, msg) { send(conn, msg); }
   broadcast(msg) { for (const c of this.conns) if (c.pid) send(c, msg); }
-  close() { this.closed = true; clearInterval(this.timer); this.peer?.destroy(); }
+  close() { this.closed = true; clearInterval(this.timer); document.removeEventListener('visibilitychange', this.wake); this.peer?.destroy(); }
 }
 
 export class ClientNet {
@@ -72,6 +81,7 @@ export class ClientNet {
     Object.assign(this, { code, hello, onMessage, onStatus });
     this.seen = 0;
     this.fails = 0;
+    this.misses = 0;
     this.ever = false;
     this.open();
     this.timer = setInterval(() => {
@@ -101,6 +111,7 @@ export class ClientNet {
         this.seen = Date.now();
         this.ever = true;
         this.fails = 0;
+        this.misses = 0;
         this.onStatus('on');
         send(conn, this.hello());
       });
@@ -112,7 +123,16 @@ export class ClientNet {
     });
     peer.on('error', (e) => {
       if (peer !== this.peer || this.closed) return;
-      if (e.type === 'peer-unavailable' && !this.ever) return this.onStatus('missing');
+      // Raum nicht gefunden: Oft ist nur der Host-Bildschirm kurz aus oder
+      // im Hintergrund. Eine Weile weitersuchen, bevor wir aufgeben.
+      if (e.type === 'peer-unavailable' && !this.ever) {
+        this.since ||= Date.now();
+        if (++this.misses >= 8 || Date.now() - this.since > 30000) return this.onStatus('missing');
+        this.onStatus('search');
+        clearTimeout(this.waiting);
+        this.waiting = setTimeout(() => this.open(), 2500);
+        return;
+      }
       this.retry();
     });
   }
@@ -121,7 +141,7 @@ export class ClientNet {
     if (this.closed || this.retrying) return;
     this.retrying = true;
     this.fails++;
-    if (!this.ever && this.fails >= 3) { this.retrying = false; return this.onStatus('failed'); }
+    if (!this.ever && this.fails >= 6) { this.retrying = false; return this.onStatus('failed'); }
     this.onStatus('off');
     setTimeout(() => { this.retrying = false; this.open(); }, Math.min(800 * this.fails, 4000));
   }
