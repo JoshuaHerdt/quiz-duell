@@ -21,7 +21,7 @@ Die Fragen liegen nach Themen sortiert in [`js/fragen/`](js/fragen), das Format 
 
 Im Hauptmenü kann jeder mit „Kategorie bauen“ vier Fragen mit eigenen Punkten anlegen. Sie stehen dann im Fragen-Pool unter „User erstellt“, gespeichert in einer Firebase Realtime Database ([`js/cloud.js`](js/cloud.js)). Dort liegt auch die Bestenliste, eingetragen am Ende jedes Spiels.
 
-Einrichten: In [`js/cloud.js`](js/cloud.js) die Datenbank-Adresse und den Web-API-Schlüssel eintragen, in Firebase die anonyme Anmeldung einschalten und die Regeln aus [`firebase-regeln.json`](firebase-regeln.json) unter Realtime Database → Regeln einfügen. Ohne Firebase speichert alles nur auf dem jeweiligen Gerät.
+Einrichten: In [`js/firebase.js`](js/firebase.js) die Datenbank-Adresse und den Web-API-Schlüssel eintragen, in Firebase die anonyme Anmeldung einschalten und die Regeln aus [`firebase-regeln.json`](firebase-regeln.json) unter Realtime Database → Regeln einfügen. Ohne Firebase speichert alles nur auf dem jeweiligen Gerät.
 
 Sets im Fragen-Pool (gespeicherte Auswahl mit eigenem Namen) liegen immer nur auf dem Gerät.
 

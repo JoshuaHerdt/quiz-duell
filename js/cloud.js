@@ -2,11 +2,11 @@
 // Eigene Kategorien und die Bestenliste liegen dort für alle. Fehlt die Verbindung
 // oder ist Firebase noch nicht eingerichtet, läuft alles nur auf diesem Gerät weiter.
 
-// Beides ist bei Firebase-Webseiten öffentlich. Schutz kommt über die Regeln (firebase-regeln.json).
-export const FIREBASE = {
-  db: '',
-  key: '',
-};
+import zugang from './firebase.js';
+
+// Zum Testen lässt sich der Zugang im Browser überschreiben (localStorage kd-firebase).
+const test = (() => { try { return JSON.parse(localStorage.getItem('kd-firebase')); } catch { return null; } })();
+export const FIREBASE = { db: String(test?.db || zugang.db || '').trim(), key: String(test?.key || zugang.key || '').trim() };
 
 export const online = () => !!(FIREBASE.db && FIREBASE.key);
 
