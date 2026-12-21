@@ -13,6 +13,11 @@ const sprich = 'Welches Sprichwort ist gemeint?', salat = 'Bring die Buchstaben 
 
 export default {
   // ---- Bild und Ton
+  // In Blender gerendert, Gesamtansicht kommt bei der Auflösung
+  nah: [
+    { q: 'Was ist das, nur viel zu nah?', img: 'assets/n5.webp', full: 'assets/n5x.webp', a: ['Reißverschluss', 'Reissverschluss', 'Reißverschluß', 'Zipper', 'Zip', 'Reisverschluss', 'Reißverschlusszähne'], no: ['Kette', 'Fahrradkette', 'Uhrenarmband', 'Armband'], note: 'Gut 110 Jahre alt und klemmt trotzdem jedes Mal an der Jacke.' },
+    { q: 'Was ist das, nur viel zu nah?', img: 'assets/n6.webp', full: 'assets/n6x.webp', a: ['Kronkorken', 'Kronenkorken', 'Flaschendeckel', 'Kronkorkendeckel', 'Kronkorken einer Flasche', 'Bottle Cap'], no: ['Muffinform', 'Wackelpudding', 'Tortenform', 'Deckel von einem Glas'], note: 'Genau 21 Zacken. Seit 1892. Niemand hat je nachgezählt, außer dir jetzt gleich.' },
+  ],
   flaggen: [
     f(land, 'Bhutan|Druk Yul', 'Der Drache hält Juwelen in den Krallen. Du hältst gerade nur Punkte.', img('flaggen/f4')),
     f(land, 'Eswatini|Swasiland|Swaziland|Esuatini', 'Hieß bis 2018 Swasiland. Schild und Speere sind echt, die Quasten auch.', { ...img('flaggen/f13'), no: ['Südafrika', 'Lesotho'] }),

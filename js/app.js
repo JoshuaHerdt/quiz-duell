@@ -616,9 +616,11 @@ function drawCard(old) {
     $('cardBig').textContent = c.big;
     $('cardBig').classList.toggle('letters', /[A-Z]/.test(c.big));
     $('cardImg').hidden = !c.img;
-    if (c.img) { $('cardImg').src = c.img; $('cardImg').alt = c.img.includes('flaggen') ? 'Gesuchte Flagge' : c.img.includes('bilder/') ? 'Gesuchter Umriss' : 'Nahaufnahme'; }
-    $('cardImg').classList.toggle('photo', !!c.img && !/flaggen|bilder/.test(c.img));
-    $('cardImg').classList.toggle('umriss', !!c.img && c.img.includes('bilder/'));
+    if (c.img) { $('cardImg').src = c.img; $('cardImg').alt = c.img.includes('flaggen') ? 'Gesuchte Flagge' : c.img.includes('bilder/') ? 'Gesuchter Umriss' : c.img.includes('mc/') ? 'Bild aus Minecraft' : 'Bild zur Frage'; }
+    // Umrisse, Mobs und selbst verlinkte Bilder ganz zeigen, Nahaufnahmen und Biome als Foto
+    const ganz = !!c.img && /bilder\/|mc\/mob|^https:/.test(c.img);
+    $('cardImg').classList.toggle('photo', !!c.img && !ganz && !c.img.includes('flaggen'));
+    $('cardImg').classList.toggle('umriss', ganz);
     $('rezept').hidden = !c.fx?.rezept;
     $('rezept').replaceChildren(...(c.fx?.rezept ? [werkbank(c.fx)] : []));
     $('tune').hidden = !c.fx?.melodie;

@@ -10,8 +10,8 @@ import { BILDER, DREHUNG, falten, passt } from '../js/raum.js';
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 113);
-  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 113);
+  assert.equal(CATEGORIES.length, 116);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 116);
   assert.equal(CATEGORIES.filter((c) => c.all).length, 19);
   for (const c of CATEGORIES) {
     assert.ok(c.stufen ? c.items.length % 4 === 0 : c.all ? c.items.length >= 4 : c.items.length === 4, c.name);
@@ -508,4 +508,25 @@ test('Teekesselchen-Rennen: früh richtig bringt mehr, falsch kostet die Hälfte
     assert.equal(q.p.tipps.length, 4);
     for (const w of q.t) { assert.ok(judge({ a: q.t }, w)); for (const x of q.p.tipps) assert.ok(!new RegExp(`\\b${w}\\b`, 'i').test(x), `${w} steht im Hinweis`); }
   }
+});
+
+test('Selbst gebaute Kategorie: eigene Punkte, nie ausgelost, reist im Spielstand mit', async () => {
+  const { zuKategorie } = await import('../js/eigene.js').catch(() => ({}));
+  const roh = { id: 'abc', name: 'Unsere Klasse', icon: '🏫', von: 'Toni', uid: 'x', zeit: 1, fragen: [
+    { q: 'Frage eins?', a: 'Meier|Herr Meier', p: 150 }, { q: 'Frage zwei?', a: '204', p: 250 },
+    { q: 'Frage drei?', a: 'Lena', p: 800 }, { q: 'Frage vier?', a: '7|sieben', p: 400 }] };
+  const eigen = zuKategorie(roh);
+  assert.deepEqual(eigen.werte, [150, 250, 400, 800]);
+  assert.equal(eigen.items[3].a[0], 'Lena');
+  for (let i = 0; i < 30; i++) assert.ok(!pickCategories([...CATEGORIES, eigen], [], Math.random).includes(eigen.id));
+  const game = new Game({ categories: [...CATEGORIES, eigen], rng: () => 0.4 });
+  game.join({ token: 't', name: 'Toni', host: true });
+  game.s.size = 1;
+  game.setPicked([eigen.id]);
+  game.start();
+  assert.equal(game.s.boards[0][0], eigen.id);
+  assert.equal(game.value(0, 3), 800);
+  const weiter = new Game({ categories: CATEGORIES, saved: JSON.parse(JSON.stringify(game.s)) });
+  assert.equal(weiter.s.boards[0][0], eigen.id);
+  assert.equal(weiter.view().cats[0].von, 'Toni');
 });

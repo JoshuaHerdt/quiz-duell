@@ -17,6 +17,14 @@ Online-Quiz für 1 bis 6 Leute im Browser. Raum öffnen, Code oder QR teilen, je
 
 Die Fragen liegen nach Themen sortiert in [`js/fragen/`](js/fragen), das Format ist in [`js/questions.js`](js/questions.js) erklärt. Die Mitmach-Kategorien stehen in [`js/fragen/mitmachen.js`](js/fragen/mitmachen.js) und [`js/fragen/runde.js`](js/fragen/runde.js) (dort dürfen es mehr als 4 Fragen sein, dann wird ausgelost), ihre Wertung in [`js/mitmachen.js`](js/mitmachen.js). Gestaffelte Kategorien stehen in [`js/fragen/helena.js`](js/fragen/helena.js), die 3D-Bilder rechnet [`js/raum.js`](js/raum.js). Es braucht mindestens 12 Kategorien mit je 4 Fragen.
 
+## Selbst gebaute Kategorien und Bestenliste
+
+Im Hauptmenü kann jeder mit „Kategorie bauen“ vier Fragen mit eigenen Punkten anlegen. Sie stehen dann im Fragen-Pool unter „User erstellt“, gespeichert in einer Firebase Realtime Database ([`js/cloud.js`](js/cloud.js)). Dort liegt auch die Bestenliste, eingetragen am Ende jedes Spiels.
+
+Einrichten: In [`js/cloud.js`](js/cloud.js) die Datenbank-Adresse und den Web-API-Schlüssel eintragen, in Firebase die anonyme Anmeldung einschalten und die Regeln aus [`firebase-regeln.json`](firebase-regeln.json) unter Realtime Database → Regeln einfügen. Ohne Firebase speichert alles nur auf dem jeweiligen Gerät.
+
+Sets im Fragen-Pool (gespeicherte Auswahl mit eigenem Namen) liegen immer nur auf dem Gerät.
+
 ## Lokal starten
 
 ```bash
