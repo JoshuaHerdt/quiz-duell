@@ -5,7 +5,7 @@ import { f, z } from './kurz.js';
 
 const img = (x) => ({ img: `assets/${x}.svg` });
 const ton = (melodie, bpm) => ({ fx: { melodie, bpm } });
-const rezept = (reihen, legende) => ({ fx: { rezept: reihen, legende } });
+const rezept = (reihen, legende, ergebnis) => ({ fx: { rezept: reihen, legende, ergebnis } });
 const land = 'Zu welchem Land gehört diese Flagge?', umriss = 'Welches Land ist das?', auto = 'Welche Automarke ist das?', lied = 'Welches Stück hörst du?';
 const film = 'Welcher Film ist das?', serie = 'Welche Serie ist das?', wort = 'Welches Wort ist gemeint?', bau = 'Was craftest du hier?';
 const maerchen = 'Welches Märchen?', beruf = 'Welcher Beruf ist das?', spiel = 'Welches Spiel ist das?', game = 'Welches Videospiel ist das?', sport = 'Welche Sportart ist gemeint?';
@@ -62,8 +62,8 @@ export default {
     f(wort, 'Fingerhut', 'Schützt beim Nähen den Finger. Als Pflanze ist er giftig. Doppelt lustig.', { big: '👆➕🎩', no: ['Fingerhutt'] }),
   ],
   werkbank: [
-    f(bau, 'Kolben|Piston|Klebriger Kolben', 'Damit baust du Türen, die nie funktionieren werden.', rezept(['bbb', 'cec', 'crc'], { b: ['🟫', 'Holzbretter'], c: ['🪨', 'Bruchstein'], e: ['⬜', 'Eisenbarren'], r: ['🔴', 'Redstone'] })),
-    f(bau, 'Beobachter|Observer', 'Starrt dich an und meldet jede Bewegung. Wie deine Nachbarin.', { ...rezept(['ccc', 'rrq', 'ccc'], { c: ['🪨', 'Bruchstein'], r: ['🔴', 'Redstone'], q: ['🤍', 'Netherquarz'] }), no: ['Spender', 'Werfer', 'Kolben'] }),
+    f(bau, 'Kolben|Piston|Klebriger Kolben', 'Damit baust du Türen, die nie funktionieren werden.', rezept(['bbb', 'cec', 'crc'], { b: ['🟫', 'Holzbretter'], c: ['🪨', 'Bruchstein'], e: ['⬜', 'Eisenbarren'], r: ['🔴', 'Redstone'] }, 'kolben.png')),
+    f(bau, 'Beobachter|Observer', 'Starrt dich an und meldet jede Bewegung. Wie deine Nachbarin.', { ...rezept(['ccc', 'rrq', 'ccc'], { c: ['🪨', 'Bruchstein'], r: ['🔴', 'Redstone'], q: ['🤍', 'Netherquarz'] }, 'beobachter.png'), no: ['Spender', 'Werfer', 'Kolben'] }),
   ],
   salat: [
     f(`${salat} Tipp: Leuchtet, wenn man nachts reinschaut.`, 'Kühlschrank|Kuehlschrank|Kühlschränke', 'Und drin ist trotzdem nichts.', { big: 'KLANKS HÜRCH' }),

@@ -3,7 +3,7 @@ import { f, z, k } from './kurz.js';
 
 const game = 'Welches Videospiel ist das?', bau = 'Was craftest du hier?';
 // Werkbank: drei Reihen, Punkt = leer. legende: Zeichen → [Emoji, Name]
-const rezept = (reihen, legende) => ({ fx: { rezept: reihen, legende } });
+const rezept = (reihen, legende, ergebnis) => ({ fx: { rezept: reihen, legende, ergebnis } });
 
 export default [
   k('minecraft', 'Klötzchenkunde', '⛏️', 'games',
@@ -12,10 +12,10 @@ export default [
     f('Wie heißt der Endboss von Minecraft?', 'Enderdrache|Ender Dragon|Enderdragon|der Enderdrache|Ender Drache', 'Und du hast ihn besiegt, indem du auf ein Bett geklickt hast. Respekt.', { no: ['Wither', 'Enderman', 'Warden'] }),
     z('Wie viele Obsidian-Blöcke braucht man mindestens für ein Netherportal?', 10, '10 Blöcke', 'Die vier Ecken sind nur für Leute mit zu viel Obsidian.')),
   k('werkbank', 'Ab an die Werkbank', '🪚', 'games',
-    f(bau, 'Fackel|Fackeln|Torch', 'Und damit pflasterst du dann die ganze Höhle zu.', rezept(['...', '.k.', '.s.'], { k: ['⚫', 'Kohle'], s: ['🥢', 'Stock'] })),
-    f(bau, 'Bett|ein Bett|Bed', 'Im Nether reinlegen! Glaub mir. Vertrau mir einfach.', rezept(['...', 'www', 'bbb'], { w: ['🧶', 'Wolle'], b: ['🟫', 'Holzbretter'] })),
-    f(bau, 'TNT|Dynamit|Sprengstoff|Bombe', 'Für das Haus vom besten Freund. War nur Spaß. War nicht nur Spaß.', rezept(['psp', 'sps', 'psp'], { p: ['🌑', 'Schwarzpulver'], s: ['🟨', 'Sand'] })),
-    f(bau, 'Kompass|Compass', 'Zeigt zum Startpunkt der Welt. Also nie dahin, wo du dein Haus gebaut hast.', { ...rezept(['.e.', 'ere', '.e.'], { e: ['⬜', 'Eisenbarren'], r: ['🔴', 'Redstone'] }), no: ['Uhr'] })),
+    f(bau, 'Fackel|Fackeln|Torch', 'Und damit pflasterst du dann die ganze Höhle zu.', rezept(['...', '.k.', '.s.'], { k: ['⚫', 'Kohle'], s: ['🥢', 'Stock'] }, 'fackel.png')),
+    f(bau, 'Bett|ein Bett|Bed', 'Im Nether reinlegen! Glaub mir. Vertrau mir einfach.', rezept(['...', 'www', 'bbb'], { w: ['🧶', 'Wolle'], b: ['🟫', 'Holzbretter'] }, 'bett.png')),
+    f(bau, 'TNT|Dynamit|Sprengstoff|Bombe', 'Für das Haus vom besten Freund. War nur Spaß. War nicht nur Spaß.', rezept(['psp', 'sps', 'psp'], { p: ['🌑', 'Schwarzpulver'], s: ['🟨', 'Sand'] }, 'tnt.png')),
+    f(bau, 'Kompass|Compass', 'Zeigt zum Startpunkt der Welt. Also nie dahin, wo du dein Haus gebaut hast.', { ...rezept(['.e.', 'ere', '.e.'], { e: ['⬜', 'Eisenbarren'], r: ['🔴', 'Redstone'] }, 'kompass.gif'), no: ['Uhr'] })),
   k('gameschlecht', 'Games, schlecht erklärt', '🕹️', 'games',
     f(`${game} „Alle erledigen Aufgaben. Einer erledigt Kollegen.“`, 'Among Us|Amongus', 'Rot ist verdächtig. Rot ist immer verdächtig.'),
     f(`${game} „Du klaust Autos, ignorierst rote Ampeln und wachst danach im Krankenhaus auf.“`, 'GTA|Grand Theft Auto|GTA 5|GTA V|GTA San Andreas|GTA Online|GTA 6', 'Und an der einen roten Ampel hältst du dann doch an. Aus Anstand.'),

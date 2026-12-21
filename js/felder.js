@@ -5,7 +5,6 @@ import { FORMEN, KARTEN, REAKTION, TEE, fromMap, hslToRgb, toMap } from './mitma
 import { netzBild, wuerfelBild } from './raum.js';
 import { normalize, readNumbers } from './judge.js';
 import { play, drone, ping, calm } from './fx.js';
-import { pixel } from './pixel.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const svg = (tag, attrs = {}, ...kids) => {
@@ -254,14 +253,23 @@ function netzFilm(c) {
 }
 
 // Werkbank mit Rezept für normale Fragen
+// Werkbank wie im Spiel: 3 × 3 Feld, Pfeil, Ergebnis. Bilder von minecraft.wiki.
+const mc = (name) => { const i = el('img', 'px'); i.src = `assets/mc/${normalize(name).replace(/ /g, '')}.png`; i.alt = name; i.draggable = false; return i; };
 export function werkbank({ rezept, legende }) {
-  const node = el('div', 'werkbank'), grid = el('div', 'raster'), key = el('p', 'hint zutaten');
-  // Selbst gepixelte Zutaten, Emoji nur als Notlösung
-  const bild = (x) => pixel(x[1]) || el('span', 'emo', x[0]);
-  for (const c of rezept.join('')) { const s = el('span'); if (legende[c]) s.append(bild(legende[c])); grid.append(s); }
-  key.replaceChildren(...Object.values(legende).map((x) => { const t = el('span', 'zutat'); t.append(bild(x), x[1]); return t; }));
-  node.append(grid, key);
+  const node = el('div', 'werkbank'), tisch = el('div', 'tisch'), grid = el('div', 'raster'), key = el('p', 'hint zutaten'), aus = el('span', 'ergebnis');
+  for (const c of rezept.join('')) { const s = el('span'); if (legende[c]) s.append(mc(legende[c][1])); grid.append(s); }
+  aus.append(el('b', '', '?'));
+  tisch.append(grid, el('i', 'pfeil'), aus);
+  key.replaceChildren(...Object.values(legende).map((x) => { const t = el('span', 'zutat'); t.append(mc(x[1]), x[1]); return t; }));
+  node.append(tisch, key);
   return node;
+}
+// In der Auflösung: das fertige Item ins Ergebnisfeld
+export function werkbankFertig(node, datei) {
+  const aus = node?.querySelector('.ergebnis');
+  if (!aus || !datei) return;
+  const i = el('img', 'px'); i.src = `assets/mc/${datei}`; i.alt = ''; i.draggable = false;
+  aus.replaceChildren(i);
 }
 
 // 3, 2, 1, dann kurz zeigen, dann weg

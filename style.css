@@ -352,16 +352,20 @@ dialog .btn { margin-top: 18px; }
 .block { width: min(46vh, 100%); aspect-ratio: 1; border-radius: 14px; background: #f4f5fa; touch-action: none; cursor: crosshair; }
 .strich { fill: none; stroke: #2b1260; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .werkbank { display: grid; justify-items: center; gap: 8px; }
-.raster { --z: clamp(40px, 8vh, 66px); display: grid; grid-template-columns: repeat(3, var(--z)); gap: 4px; padding: 10px; border-radius: 10px; background: #c6c6c6; }
-.raster span { height: var(--z); display: grid; place-items: center; background: #8b8b8b; box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #fff; font-size: calc(var(--z) * .6); line-height: 1; }
+.tisch { --z: clamp(40px, 8vh, 66px); display: flex; align-items: center; gap: calc(var(--z) * .3); padding: calc(var(--z) * .18); border-radius: 6px; background: #c6c6c6; box-shadow: inset 3px 3px 0 #fff, inset -3px -3px 0 #555; }
+.raster { display: grid; grid-template-columns: repeat(3, var(--z)); gap: 2px; }
+.raster span, .ergebnis { height: var(--z); display: grid; place-items: center; background: #8b8b8b; box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #fff; font-size: calc(var(--z) * .6); line-height: 1; }
 .werkbank .hint { white-space: pre-wrap; color: var(--text); }
-.raster .px { width: 72%; height: 72%; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
-.raster .px.wuerfel { width: 86%; height: 86%; }
+.tisch .px { width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
+.ergebnis { width: calc(var(--z) * 1.3); height: calc(var(--z) * 1.3); font: 400 calc(var(--z) * .7)/1 var(--show); color: #373737; }
+.pfeil { width: calc(var(--z) * .75); height: calc(var(--z) * .5); background: #8b8b8b; clip-path: polygon(0 32%, 58% 32%, 58% 0, 100% 50%, 58% 100%, 58% 68%, 0 68%); }
+.card[data-phase=reveal] .ergebnis { background: #a0a0a0; animation: pop .5s cubic-bezier(.2, .9, .25, 1.3); }
+@keyframes pop { from { transform: scale(.4); } }
 .zutaten { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; white-space: normal !important; }
 .zutat { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.zutat .px, .zutat .emo { width: 1.35em; height: 1.35em; image-rendering: pixelated; image-rendering: crisp-edges; }
-.card:is([data-phase=buzz], [data-phase=reveal]) .raster { --z: clamp(24px, 4.4vh, 40px); padding: 6px; gap: 3px; }
-.card[data-phase=buzz]:has(#rezept:not([hidden])) .buzzer { --bz: clamp(140px, 19vh, 240px); } .card[data-phase=buzz] .raster { --z: clamp(22px, 3.2vh, 40px); }
+.zutat .px { width: 1.35em; height: 1.35em; image-rendering: pixelated; image-rendering: crisp-edges; }
+.card:is([data-phase=buzz], [data-phase=reveal]) .tisch { --z: clamp(24px, 4.4vh, 40px); }
+.card[data-phase=buzz]:has(#rezept:not([hidden])) .buzzer { --bz: clamp(140px, 19vh, 240px); } .card[data-phase=buzz] .tisch { --z: clamp(22px, 3.2vh, 40px); }
 .bühne.quadrat { width: min(46vh, 100%); aspect-ratio: 1; max-height: none; overflow: hidden; }
 .pixelPic { display: block; width: 100%; height: auto; }
 .bauplatz { width: min(46vh, 100%); border-radius: 8px; box-shadow: 0 0 0 2px #ffffff59; touch-action: none; cursor: crosshair; }
@@ -438,7 +442,7 @@ dialog .btn { margin-top: 18px; }
   .reihe { grid-template-columns: 1fr 1fr; } .reihe .hint { grid-column: 1 / -1; font-size: .85rem; } .chip { min-height: 42px; font-size: 1rem; }
   .hint { font-size: .9rem; } .uhr .start { min-height: 70px; font-size: 2rem; } .jahr { font-size: 2.8rem; } .drei { font-size: 5rem; }
   .cat small { display: none; }
-  .bühne, .crowd { max-height: 58vh; } .bühne.quadrat, .bauplatz { width: 52vh; } .farbe1 { width: 40px; height: 40px; } .raster { --z: 40px; padding: 6px; }
+  .bühne, .crowd { max-height: 58vh; } .bühne.quadrat, .bauplatz { width: 52vh; } .farbe1 { width: 40px; height: 40px; } .tisch { --z: 40px; }
   .card:has(#rezept:not([hidden])) .cardBody { grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; }
   .card #rezept { grid-area: 1 / 1 / span 5; align-self: center; } .card:has(#rezept:not([hidden])) .cardBody > :not(#rezept) { grid-column: 2; }
   .card:has(#rezept:not([hidden])) .buzzZone { grid-row: auto; width: auto; } .card[data-phase=buzz]:has(#rezept:not([hidden])) .buzzer { --bz: 100px; }
@@ -717,5 +721,5 @@ dialog .btn { margin-top: 18px; }
   .card[data-phase=reveal]:not(.alle) #cardImg { max-height: 88px; width: auto; } .card[data-phase=reveal]:not(.alle) #cardImg.umriss { height: 88px; }
   .card[data-phase=reveal]:not(.alle) #cardQ { font-size: 1.05rem; } .card[data-phase=reveal]:not(.alle) #tune { display: none; }
   .card:not(.alle) .umriss { height: 120px; } .card:not(.alle) > .cardBody { gap: 10px; }
-  .card:not(.alle) .raster { --z: 32px; padding: 4px; } .card:not(.alle) .flag.photo { max-height: 150px; width: auto; } .card:not(.alle) .werkbank .hint { font-size: .82rem; line-height: 1.25; }
+  .card:not(.alle) .tisch { --z: 32px; } .card:not(.alle) .flag.photo { max-height: 150px; width: auto; } .card:not(.alle) .werkbank .hint { font-size: .82rem; line-height: 1.25; }
 }

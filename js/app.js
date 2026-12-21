@@ -1,6 +1,6 @@
 import { CATEGORIES, THEMEN } from './questions.js';
 import { Game, ROUND, TIMES, VALUES, gain, pickCategories, worth as baseWorth } from './engine.js';
-import { feld, karteLaden, loesung, mini, werkbank } from './felder.js';
+import { feld, karteLaden, loesung, mini, werkbank, werkbankFertig } from './felder.js';
 import { KARTEN } from './mitmachen.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
 import { play, unlock, onBlocked, confetti, animate, countTo, floater, buzzPhone, isMuted, setMuted, calm, melody } from './fx.js';
@@ -570,6 +570,7 @@ function drawCard(old) {
   const rev = view.phase === 'reveal';
   $('reveal').hidden = !rev;
   if (rev) {
+    if (c.fx?.ergebnis && changed) werkbankFertig($('rezept'), c.fx.ergebnis);
     if (c.full && changed) { $('cardImg').src = c.full; animate($('cardImg'), [{ transform: 'scale(2.4)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
     $('solution').textContent = c.solution;
     $('note').textContent = c.note;
