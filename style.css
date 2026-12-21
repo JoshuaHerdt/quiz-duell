@@ -355,6 +355,11 @@ dialog .btn { margin-top: 18px; }
 .raster { --z: clamp(40px, 8vh, 66px); display: grid; grid-template-columns: repeat(3, var(--z)); gap: 4px; padding: 10px; border-radius: 10px; background: #c6c6c6; }
 .raster span { height: var(--z); display: grid; place-items: center; background: #8b8b8b; box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #fff; font-size: calc(var(--z) * .6); line-height: 1; }
 .werkbank .hint { white-space: pre-wrap; color: var(--text); }
+.raster .px { width: 72%; height: 72%; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
+.raster .px.wuerfel { width: 86%; height: 86%; }
+.zutaten { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; white-space: normal !important; }
+.zutat { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.zutat .px, .zutat .emo { width: 1.35em; height: 1.35em; image-rendering: pixelated; image-rendering: crisp-edges; }
 .card:is([data-phase=buzz], [data-phase=reveal]) .raster { --z: clamp(24px, 4.4vh, 40px); padding: 6px; gap: 3px; }
 .card[data-phase=buzz]:has(#rezept:not([hidden])) .buzzer { --bz: clamp(140px, 19vh, 240px); } .card[data-phase=buzz] .raster { --z: clamp(22px, 3.2vh, 40px); }
 .bühne.quadrat { width: min(46vh, 100%); aspect-ratio: 1; max-height: none; overflow: hidden; }
