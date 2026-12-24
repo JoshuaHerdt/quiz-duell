@@ -1,12 +1,14 @@
-// Familien-Weihnacht: zwölf Kategorien, genau ein ganzes Spiel. Die Reihenfolge ist die im Spiel
-// (1 bis 6 auf Board 1, 7 bis 12 auf Board 2). fest: true = wird nie zufällig ausgelost.
+// Familien-Weihnacht: ein fertiges Spiel plus zwei Kategorien zum Tauschen. FEST_SPIEL unten legt fest,
+// was der Knopf „Alle zwölf nehmen“ auswählt. fest: true = wird nie zufällig ausgelost.
 import { f, z, k as kat } from './kurz.js';
 
 const k = (id, name, icon, ...items) => ({ ...kat(id, name, icon, 'familie', ...items), fest: true });
 const alle = (id, name, icon, kind, ...items) => ({ id, name, icon, thema: 'familie', auch: 'alle', all: true, fest: true, items: items.map((q) => ({ kind, p: {}, ...q })) });
 const rat = (q, t, note) => ({ q, t, show: `Beliebt: ${t.slice(0, 3).map((x) => x.split('|')[0]).join(', ')}`, note });
-const pin = (q, t, show, note) => ({ q, t, p: { map: 'europa' }, show, note });
 const mal = (q, shape, show, note) => ({ q, t: shape, p: { shape }, show, note });
+
+// 1 bis 6 auf Board 1, 7 bis 12 auf Board 2. autoland kommt aus mitmachen.js.
+export const FEST_SPIEL = ['f_rat', 'f_nuss', 'f_kekse', 'f_bayern', 'f_brett', 'f_malen', 'f_zahl', 'f_labor', 'f_tier', 'f_kino', 'f_bits', 'autoland'];
 
 export default [
   // ---- Board 1
@@ -34,11 +36,12 @@ export default [
     f('Wie heißt das Bären-Maskottchen vom FC Bayern?', 'Berni|Bernie|Berni der Bär', 'Seit 2004 dabei und noch nie eingewechselt worden.', { no: ['Bazi', 'Emma', 'Hennes'] }),
     f('Wer köpfte Bayern 2020 im Champions-League-Finale gegen Paris zum 1:0-Sieg?', 'Kingsley Coman|Coman', 'Geboren in Paris, ausgebildet in Paris, dann das. Weihnachten bei den Nachbarn war schwierig.', { no: ['Robert Lewandowski', 'Lewandowski', 'Serge Gnabry', 'Gnabry', 'Thomas Müller', 'Arjen Robben'] })),
 
-  k('f_brett', 'Wer schummelt, spült ab', '🎲',
-    z('Welche Zahl musst du bei „Mensch ärgere Dich nicht“ würfeln, um loslaufen zu dürfen?', 6, 'Eine 6', 'Alle anderen haben eine. Du sitzt seit zwanzig Minuten im Häuschen.'),
-    f('Oberst von Gatow, die Bibliothek und ein Kerzenleuchter. Welches Brettspiel ist das?', 'Cluedo|Clue|Kluedo', 'Es war immer der, der am lautesten „Ich war’s nicht“ ruft.', { no: ['Scotland Yard'] }),
-    z('Wie viele Punkte bringt ein Kniffel, also fünf gleiche Würfel?', 50, '50 Punkte', 'Und das Recht, zehn Minuten lang unerträglich zu sein.'),
-    f('Zwei Tiere, ein Wettrennen: Welches Brettspiel wurde 1979 das allererste „Spiel des Jahres“?', 'Hase und Igel|Der Hase und der Igel|Hase & Igel', 'Man läuft mit Karotten. Benzin war damals schon teuer.', { no: ['Hase', 'Igel', 'Hase und Schildkröte'] })),
+  // eigene 3D-Bilder aus Blender
+  k('f_brett', 'Brettspiel-Wissen', '🎲',
+    f('Welches Spiel ist das? Tipp: Der Name verrät, wann Schluss ist.', 'Vier gewinnt|4 gewinnt|Connect Four|Viergewinnt', 'Das Schönste daran ist, unten alles rausrasseln zu lassen.', { img: 'assets/brett1.webp' }),
+    f('Welches Spiel ist das? Tipp: Hier darf niemand niesen.', 'Jenga|Wackelturm|Der verrückte Turm|Stapelturm', '„Der war vorher schon locker!“ Nein. War er nicht.', { img: 'assets/brett2.webp', no: ['Bauklötze'] }),
+    f('Welches Spiel ist das? Tipp: Wer zuerst alle Steine nach Hause bringt, gewinnt.', 'Backgammon|Tavla|Tavli|Tric Trac', 'Steckt auf der Rückseite von jedem Schachkasten. Die Regeln kennt immer nur einer.', { img: 'assets/brett3.webp', no: ['Dame', 'Mühle'] }),
+    f('Welches Spiel ist das? Tipp: Es kommt aus China und ist weit über 2.000 Jahre alt.', 'Go|Weiqi|Wei Qi|Baduk|Igo', '2016 verlor hier ein Weltklasse-Spieler gegen eine KI. Sie hat nicht mal gegrinst.', { img: 'assets/brett4.webp', no: ['Reversi', 'Othello', 'Dame', 'Mühle', 'Schach'] })),
 
   alle('f_malen', 'Picasso unterm Baum', '🖍️', 'malen',
     mal('Mal den Umriss von einem Tannenbaum: drei Etagen und unten ein Stamm!', 'baum', 'Ein Tannenbaum', 'Schief? Dann sieht er genauso aus wie der im Wohnzimmer.'),
@@ -59,17 +62,17 @@ export default [
     f('Welches Enzym in der Spucke zerlegt die Stärke im Pizzateig schon beim Kauen?', 'Amylase|Alpha-Amylase|Speichelamylase|Ptyalin', 'Lange genug kauen, dann schmeckt der Rand süß. Oder einfach Spekulatius nehmen.', { no: ['Pepsin', 'Lipase', 'Lactase', 'Laktase'] }),
     f('Zellen gewinnen in den Mitochondrien Energie. Welcher Kreislauf ist auch nach dem Hildesheimer Hans Adolf Krebs benannt?', 'Citratzyklus|Zitratzyklus|Zitronensäurezyklus|Citratcyclus|Krebszyklus|Krebs-Zyklus|Tricarbonsäurezyklus', 'Läuft auch im Schlaf auf der Couch weiter. Ohne Pause, seit Jahren.', { no: ['Calvinzyklus', 'Calvin-Zyklus', 'Harnstoffzyklus', 'Glykolyse'] })),
 
-  k('f_pferd', 'Hü, hott und Hafer', '🐴',
-    f('Die drei Grundgangarten vom Pferd sind Schritt, Trab und …?', 'Galopp|der Galopp|Gallop', 'So bewegt sich diese Familie, wenn jemand „Essen ist fertig“ ruft.', { no: ['Tölt', 'Passgang'] }),
-    f('Wie heißt ein kastrierter Hengst?', 'Wallach|der Wallach', 'Seitdem deutlich entspannter. Er redet nicht gern drüber.', { no: ['Stute', 'Ochse', 'Fohlen'] }),
-    f('Für welche weiche Extra-Gangart sind Islandpferde berühmt?', 'Tölt|Toelt|Tölten|der Tölt', 'Man kann dabei ein volles Bierglas halten. Wird auf Island wirklich gemacht.', { no: ['Pass', 'Rennpass', 'Trab', 'Galopp'] }),
-    f('Wie heißt in der Dressur der Trab fast auf der Stelle?', 'Piaffe|die Piaffe|Piaffieren|Piaf', 'Viel Bewegung und trotzdem nicht vom Fleck. Kennt man vom Geschenkeeinpacken.', { no: ['Passage', 'Pirouette', 'Levade', 'Traversale'] })),
+  k('f_tier', 'Tierwissen mit Miau', '🐱',
+    f('Wie heißt das Geräusch, das eine zufriedene Katze macht?', 'Schnurren|Schnurrt|das Schnurren|Schnurr', 'Heißt übersetzt: „Du darfst weitermachen, Personal.“', { no: ['Miauen', 'Fauchen'] }),
+    z('Wie viele Herzen hat ein Oktopus?', 3, '3 Herzen', 'Liebeskummer dauert bei ihm entsprechend dreimal so lang.'),
+    f('Welchen Geschmack können Katzen nicht schmecken?', 'Süß|Süßes|Süße|Zucker', 'Dein Spekulatius ist also sicher. Runtergeschubst wird er trotzdem.', { no: ['Sauer', 'Salzig', 'Bitter', 'Umami'] }),
+    f('Pferde ziehen dabei die Oberlippe hoch, Katzen gucken mit offenem Mund ganz angewidert. Wie heißt dieses besondere Riechen?', 'Flehmen|das Flehmen|Flämen|flehmt', 'Das gleiche Gesicht macht Papa, wenn er am Rosenkohl riecht.', { no: ['Wittern', 'Schnuppern', 'Gähnen', 'Wiehern'] })),
 
-  k('f_mode', 'Laufsteg im Schlafanzug', '👗',
-    f('Coco Chanel machte ein kleines Kleid weltberühmt. Welche Farbe hatte es?', 'Schwarz|das kleine Schwarze|kleines Schwarzes', 'Passt zu allem. Nur nicht zu Puderzucker.', { no: ['Weiß', 'Rot'] }),
-    f('Paris, London, New York und …? Welche italienische Stadt gehört zu den vier großen Modewochen?', 'Mailand|Milano|Milan', 'Die Pizza ist in Neapel besser, aber da passt danach das Kleid nicht mehr.', { no: ['Rom', 'Florenz'] }),
-    f('Von welchem Tier kommt echte Kaschmirwolle?', 'Ziege|Ziegen|Kaschmirziege|Kaschmirziegen', 'Die Ziege friert, damit du beim Kaffee gut aussiehst.', { no: ['Schaf', 'Alpaka', 'Lama', 'Kaninchen'] }),
-    f('Zackige Karos, meist schwarz-weiß, auf Französisch „pied-de-poule“, also Hühnerfuß. Wie heißt das Muster auf Deutsch?', 'Hahnentritt|Hahnentrittmuster|Hahnentritt-Muster', 'Franzosen sehen ein Huhn, Deutsche einen Hahn, der jemanden tritt.', { no: ['Hühnerfuß', 'Pepita', 'Karo', 'Fischgrät', 'Vichy'] })),
+  k('f_kino', 'Weihnachtskino für Eilige', '🎬',
+    f('Welcher Weihnachtsfilm ist das? „Familie fliegt nach Paris und vergisst ein Kind. Das Kind foltert zwei Einbrecher.“', 'Kevin – Allein zu Haus|Kevin allein zu Haus|Kevin allein zuhause|Kevin|Home Alone', 'Heute hätte die Fluggesellschaft das Kind vergessen und den Koffer mitgenommen.', { no: ['Kevin allein in New York'] }),
+    f('Welcher Weihnachtsfilm ist das? „Grüner Nachbar hasst Lärm, klaut einem ganzen Dorf die Geschenke und wird danach zum Essen eingeladen.“', 'Der Grinch|Grinch', 'Bis zur Hälfte des Films hat er eigentlich in allem recht.', { no: ['Shrek', 'Hulk'] }),
+    f('Welcher Weihnachtsfilm ist das? „Höflicher Junge aus New York zieht zum grantigsten Opa Englands und erbt dafür den Titel.“', 'Der kleine Lord|Kleiner Lord|Little Lord Fauntleroy', 'Das Kind sagt zwei Stunden lang nur nette Sachen. Kein Vergleich zu euch früher.', { no: ['Oliver Twist'] }),
+    f('Welcher Weihnachtsfilm ist das? „Engel ohne Flügel zeigt verzweifeltem Mann, wie die Stadt ohne ihn aussehen würde.“ Schwarz-weiß, von 1946.', 'Ist das Leben nicht schön?|Ist das Leben nicht schön|It’s a Wonderful Life', 'War im Kino erst ein Flop. Heute heulen alle, sogar die, die „nur kurz mitschauen“.', { no: ['Das Leben ist schön', 'Eine Weihnachtsgeschichte', 'Das Wunder von Manhattan'] })),
 
   k('f_bits', 'Bits, Bots und Bugs', '🤖',
     f('Wofür steht die Abkürzung „KI“?', 'Künstliche Intelligenz|artificial intelligence', 'Wartet seit Jahren darauf, dass die natürliche mitzieht.'),
@@ -77,9 +80,16 @@ export default [
     f('Wie nennt man es, wenn eine KI völlig überzeugt etwas Falsches erfindet?', 'Halluzination|Halluzinieren|Halluzinationen|halluziniert|sie halluziniert', 'Bei Menschen heißt es „Onkel nach dem dritten Glühwein“.', { no: ['Lügen', 'Bug', 'Fake News'] }),
     f('Wofür steht das „T“ in ChatGPT?', 'Transformer|Transformers', 'Generative Pre-trained Transformer. Verwandelt sich trotzdem nie in ein Auto.', { no: ['Text', 'Technology', 'Technologie', 'Trained', 'Training', 'Talk'] })),
 
-  alle('f_adria', 'Sommer, Sonne, Adria', '🏖️', 'karte',
-    pin('Wo liegt Venedig?', [45.44, 12.33], 'Venedig, Italien', 'Einmal falsch abgebogen und der Koffer schwimmt.'),
-    pin('Wo liegt Split?', [43.51, 16.44], 'Split, Kroatien', 'Ein römischer Kaiser baute sich hier den Alterssitz. Direkt am Meer, der kannte sich aus.'),
-    pin('Hier wurde die Pizza Margherita berühmt: Wo liegt Neapel?', [40.85, 14.27], 'Neapel, Italien', 'Heute Abend liegt es eigentlich auf eurem Teller.'),
-    pin('Wo liegt Dubrovnik?', [42.65, 18.09], 'Dubrovnik, Kroatien', 'Bekannt aus „Game of Thrones“. Die Drachen parken außerhalb der Altstadt.')),
+  // ---- Zum Tauschen: nicht im Zwölferpaket, liegen aber im selben Reiter
+  k('f_lieder', 'Weihnachtslieder, amtlich', '🎶',
+    f('Welches Weihnachtslied ist das? „Ruhephase. Alle Personen inaktiv, ausgenommen ein Elternpaar.“', 'Stille Nacht|Stille Nacht heilige Nacht|Silent Night', 'Das Elternpaar mit Baby schläft auch nicht. Also doch ein Doku-Lied.'),
+    f('Welches Weihnachtslied ist das? „Nadelgehölz wird ausdrücklich für seine Blätter gelobt.“', 'O Tannenbaum|Oh Tannenbaum|Tannenbaum', 'Nadeln sind botanisch wirklich Blätter. Im Teppich sind sie Körperverletzung.'),
+    f('Welches Weihnachtslied ist das? „Sänger verschenkte im Vorjahr ein Organ. Der Empfänger gab es am nächsten Tag weiter.“', 'Last Christmas|Wham', 'Läuft seit 1984. Gefühlt ohne Unterbrechung.'),
+    f('Welches Weihnachtslied ist das? „Minderjährige werden aufgefordert, vollzählig an einem Stall zu erscheinen.“', 'Ihr Kinderlein kommet|Kinderlein kommet', 'Einverständniserklärung der Eltern bitte bis Freitag abgeben.', { no: ['Morgen Kinder wirds was geben', 'Lasst uns froh und munter sein'] })),
+
+  k('f_welt', 'Bescherung international', '🌍',
+    f('Hörner, Fell und Kuhglocken: Wie heißt der finstere Begleiter vom Nikolaus in Bayern und Österreich?', 'Krampus|Kramperl|Grampus|der Krampus|Klaubauf', 'Pädagogisch umstritten, aber die Zimmer waren aufgeräumt.', { no: ['Knecht Ruprecht', 'Perchten'] }),
+    f('In welchem Land bringt eine Hexe namens Befana die Geschenke?', 'Italien|Italy', 'Kommt erst am 6. Januar. Die Bahn hatte wohl Verspätung.', { no: ['Spanien'] }),
+    f('In welchem Land ist ein Eimer frittiertes Hähnchen von KFC das typische Weihnachtsessen?', 'Japan', 'Wird Wochen vorher bestellt. Eine Werbekampagne aus den Siebzigern ist schuld.', { no: ['China', 'USA', 'Südkorea'] }),
+    f('Im schwedischen Gävle steht jedes Jahr ein riesiges Tier aus Stroh und wird ständig illegal angezündet. Welches Tier?', 'Ziegenbock|Ziege|Bock|Julbock|Geißbock|Weihnachtsbock', 'Steht jedes Jahr wieder da. Der Optimismus der Schweden ist unbrennbar.', { no: ['Elch', 'Rentier', 'Pferd'] })),
 ];

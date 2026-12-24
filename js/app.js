@@ -1,4 +1,4 @@
-import { CATEGORIES, THEMEN } from './questions.js';
+import { CATEGORIES, THEMEN, FEST_SPIEL } from './questions.js';
 import { Game, ROUND, TIMES, VALUES, gain, pickCategories, worth as baseWorth } from './engine.js';
 import { feld, karteLaden, loesung, mini, werkbank, werkbankFertig } from './felder.js';
 import { KARTEN } from './mitmachen.js';
@@ -83,7 +83,7 @@ for (const c of CATEGORIES) $('poolGrid').append(poolCard(c));
 
 // Die Familien-Weihnacht ist ein fertiges Spiel: ein Knopf nimmt alle zwölf auf einmal.
 // Ein aktives Set wird vorher beendet, damit es nicht überschrieben wird.
-const FEST = CATEGORIES.filter((c) => c.thema === 'familie').map((c) => c.id);
+const FEST = FEST_SPIEL;
 const festKnopf = el('button', 'festKnopf');
 festKnopf.type = 'button';
 festKnopf.onclick = () => { aktivSet = null; saveSets(); play('deal'); setPicks([...FEST]); toast('Alle zwölf sind drin. Frohe Weihnachten!'); };

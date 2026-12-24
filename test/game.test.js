@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { CATEGORIES, THEMEN } from '../js/questions.js';
+import { CATEGORIES, FEST_SPIEL, THEMEN } from '../js/questions.js';
 import { judge, solution, readNumbers } from '../js/judge.js';
 import { Game, TIMES, pickCategories } from '../js/engine.js';
 import { KINDS, FORMEN, REAKTION, TEE, alike, groupUp, km, landGap, rank, shapeGap, toMap, fromMap } from '../js/mitmachen.js';
@@ -10,9 +10,9 @@ import { BILDER, DREHUNG, falten, passt } from '../js/raum.js';
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 128);
-  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 128);
-  assert.equal(CATEGORIES.filter((c) => c.all).length, 23);
+  assert.equal(CATEGORIES.length, 129);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 129);
+  assert.equal(CATEGORIES.filter((c) => c.all).length, 22);
   for (const c of CATEGORIES) {
     assert.ok(c.stufen ? c.items.length % 4 === 0 : c.all ? c.items.length >= 4 : c.items.length === 4, c.name);
     assert.ok(c.name.length <= 26, c.name);
@@ -532,11 +532,11 @@ test('Selbst gebaute Kategorie: eigene Punkte, nie ausgelost, reist im Spielstan
 });
 
 test('Familien-Weihnacht: genau ein Spiel, vier Mitmach-Runden, nie ausgelost', () => {
-  const fam = CATEGORIES.filter((c) => c.thema === 'familie'), ids = fam.map((c) => c.id);
-  assert.equal(fam.length, 12);
-  assert.ok(fam.every((c) => c.fest));
-  for (const part of [fam.slice(0, 6), fam.slice(6)]) assert.equal(part.filter((c) => c.all).length, 2);
+  const ids = CATEGORIES.filter((c) => c.fest).map((c) => c.id), spiel = FEST_SPIEL.map((id) => CATEGORIES.find((c) => c.id === id));
+  assert.equal(new Set(FEST_SPIEL).size, 12);
+  assert.ok(spiel.every((c) => c && (c.thema === 'familie' || c.auch === 'familie')));
+  for (const part of [spiel.slice(0, 6), spiel.slice(6)]) assert.equal(part.filter((c) => c.all).length, 2);
   for (let i = 0; i < 30; i++) assert.ok(!pickCategories(CATEGORIES, [], Math.random).some((id) => ids.includes(id)));
-  assert.deepEqual(pickCategories(CATEGORIES, [], Math.random, ids), ids);
-  for (const x of fam.find((c) => c.id === 'f_rat').items) for (const g of x.t) for (const w of g.split('|')) assert.equal(new Set(groupUp([{ v: w }, { v: g.split('|')[0] }], x.t)).size, 1, `${x.q} ${w}`);
+  assert.deepEqual(pickCategories(CATEGORIES, [], Math.random, FEST_SPIEL), FEST_SPIEL);
+  for (const x of spiel[0].items) for (const g of x.t) for (const w of g.split('|')) assert.equal(new Set(groupUp([{ v: w }, { v: g.split('|')[0] }], x.t)).size, 1, `${x.q} ${w}`);
 });

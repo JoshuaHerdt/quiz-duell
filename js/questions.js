@@ -24,8 +24,10 @@ import alltag from './fragen/alltag.js';
 import sport from './fragen/sport.js';
 import games from './fragen/games.js';
 import helena from './fragen/helena.js';
-import familie from './fragen/familie.js';
+import familie, { FEST_SPIEL } from './fragen/familie.js';
 import schwer from './fragen/schwer.js';
+
+export { FEST_SPIEL };
 
 export const THEMEN = {
   familie: '🎄 Familien-Weihnacht', helena: 'Helena´s Vorschläge', alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film und Musik', games: 'Gaming',
@@ -43,5 +45,5 @@ const hart = (c) => (schwer[c.id] ? { ...c, items: [...c.items.slice(0, 2), ...s
 
 export const CATEGORIES = [
   ...familie, ...helena, ...runde,
-  ...mitmachen.map((c) => (['bauen', 'release'].includes(c.id) ? { ...c, auch: 'games' } : c)), ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...games, ...natur, ...welt, ...alltag, ...sport,
+  ...mitmachen.map((c) => (['bauen', 'release'].includes(c.id) ? { ...c, auch: 'games' } : c.id === 'autoland' ? { ...c, auch: 'familie' } : c)), ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...games, ...natur, ...welt, ...alltag, ...sport,
 ].map(hart);
