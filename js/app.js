@@ -43,7 +43,7 @@ let hushTune = () => {};
 let eigene = [];      // selbst gebaute Kategorien, eigene und die von allen
 const alle = () => [...CATEGORIES, ...eigene];
 const katVon = (id) => CATEGORIES.find((c) => c.id === id) || eigene.find((c) => c.id === id);
-const THEMA_TABS = [['', 'Alle'], ['*', 'Ausgewählt'], ['user', '⭐ User erstellt'], ...Object.entries(THEMEN)];
+const THEMA_TABS = [['', 'Alle'], ['familie', THEMEN.familie], ['*', 'Ausgewählt'], ['user', '⭐ User erstellt'], ...Object.entries(THEMEN).filter(([t]) => t !== 'familie')];
 
 // Reihenfolge = Reihenfolge im Spiel: 1 bis 6 auf Board 1, 7 bis 12 auf Board 2.
 // Selbst gebaute (u_…) bleiben drin, auch wenn sie noch laden.
@@ -81,6 +81,14 @@ function poolCard(c) {
 }
 for (const c of CATEGORIES) $('poolGrid').append(poolCard(c));
 
+// Die Familien-Weihnacht ist ein fertiges Spiel: ein Knopf nimmt alle zwölf auf einmal.
+// Ein aktives Set wird vorher beendet, damit es nicht überschrieben wird.
+const FEST = CATEGORIES.filter((c) => c.thema === 'familie').map((c) => c.id);
+const festKnopf = el('button', 'festKnopf');
+festKnopf.type = 'button';
+festKnopf.onclick = () => { aktivSet = null; saveSets(); play('deal'); setPicks([...FEST]); toast('Alle zwölf sind drin. Frohe Weihnachten!'); };
+$('poolGrid').prepend(festKnopf);
+
 // Selbst gebaute Karten kommen vorne in den Pool, sobald sie geladen sind
 function eigeneKarten() {
   for (const [id, b] of poolCards) if (id.startsWith('u_')) { b.remove(); poolCards.delete(id); }
@@ -101,6 +109,10 @@ function drawPool() {
     b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme && c.auch !== theme) || (find && !`${c.name} ${THEMEN[c.thema] || ''} ${THEMEN[c.auch] || ''} ${c.von || ''}`.toLowerCase().includes(find));
     if (!b.hidden) shown++;
   }
+  const festDrin = FEST.every((id, i) => picks[i] === id);
+  festKnopf.hidden = theme !== 'familie' || !!find;
+  festKnopf.disabled = festDrin;
+  festKnopf.textContent = festDrin ? '✓ Alle zwölf sind ausgewählt' : '🎄 Alle zwölf nehmen';
   $('poolNone').hidden = shown > 0;
   $('poolNone').replaceChildren(theme === 'user' && !find ? 'Noch keine selbst gebauten Kategorien. ' : 'Hier ist nichts. Probier ein anderes Thema. ');
   if (theme === 'user' && !find) { const b = el('button', 'btn alt small', '✏️ Kategorie bauen'); b.type = 'button'; b.onclick = () => { $('pool').close(); oeffneBauen(); }; $('poolNone').append(b); }
@@ -193,7 +205,7 @@ $('setDel').onclick = () => {
 };
 
 for (const [t, text] of THEMA_TABS) {
-  const b = el('button', t === 'alle' ? 'alle' : t === 'user' ? 'user' : '', text);
+  const b = el('button', t === 'alle' ? 'alle' : t === 'user' ? 'user' : t === 'familie' ? 'familie' : '', text);
   b.type = 'button';
   b.dataset.t = t;
   b.onclick = () => { theme = t; drawPool(); $('poolGrid').scrollTop = 0; };

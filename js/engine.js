@@ -40,7 +40,7 @@ export function pickCategories(categories, played, rng, picked = []) {
   // Ausgelost werden zuerst Kategorien, die am längsten nicht dran waren.
   const last = (c) => played.lastIndexOf(c.id);
   // Selbst gebaute Kategorien kommen nur dran, wenn der Host sie aussucht.
-  const pool = shuffle(categories.filter((c) => !wish.includes(c.id) && !c.eigen), rng).sort((a, b) => last(a) - last(b)).map((c) => c.id);
+  const pool = shuffle(categories.filter((c) => !wish.includes(c.id) && !c.eigen && !c.fest), rng).sort((a, b) => last(a) - last(b)).map((c) => c.id);
   const isAll = (id) => !!categories.find((c) => c.id === id).all;
   const free = ROUND - wish.length, joint = pool.filter(isAll).slice(0, Math.min(free, Math.max(0, 3 - wish.filter(isAll).length)));
   const solo = pool.filter((id) => !isAll(id)).slice(0, free - joint.length);
@@ -148,7 +148,7 @@ export class Game {
     const s = this.s, taken = new Set(s.boards.flat());
     for (const b of s.boards) b.forEach((id, i) => {
       if (this.byId.has(id)) return;
-      const free = shuffle(this.categories.filter((c) => !c.all && !c.eigen && !taken.has(c.id)), this.rng)[0].id;
+      const free = shuffle(this.categories.filter((c) => !c.all && !c.eigen && !c.fest && !taken.has(c.id)), this.rng)[0].id;
       taken.add(free);
       b[i] = free;
       for (const x of [s.cur, s.last]) if (x?.cat === id) x.cat = free;

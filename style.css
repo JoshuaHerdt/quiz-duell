@@ -821,3 +821,10 @@ dialog .btn { margin-top: 18px; }
 .besteListe .top { background: linear-gradient(100deg, #ffc53d26, #ffffff08 60%); border-color: #ffc53d66; } .besteListe .top .place { font-size: 1.8rem; }
 .besteListe .leer { display: block; text-align: center; color: var(--dim); padding: 24px; }
 .bestInfo { margin-top: 10px; padding: 10px 18px; border-radius: 99px; background: linear-gradient(100deg, #ffc53d33, #ff6a2b33); border: 1px solid #ffc53d88; font-weight: 800; text-align: center; }
+
+/* ---- Familien-Weihnacht im Fragen-Pool */
+.poolThemes .familie { background: #0c6b3f; box-shadow: inset 0 0 0 1px #f3c14b; color: #fff; }
+.poolThemes .familie[aria-pressed=true] { background: #f3c14b; color: #10240f; }
+.festKnopf { grid-column: 1 / -1; min-height: 56px; padding: 10px 18px; border-radius: 14px; font: 400 1.5rem/1.1 var(--show); text-transform: uppercase; color: #10240f; background: linear-gradient(170deg, #ffd873, #e6a92e); }
+.festKnopf[hidden] { display: none; }
+.festKnopf:disabled { color: #fff; background: #0c6b3f; }

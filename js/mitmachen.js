@@ -72,6 +72,12 @@ export const FORMEN = {
   kreis: steps(96, (t) => [Math.cos(t * 2 * Math.PI), Math.sin(t * 2 * Math.PI)]),
   quadrat: poly([[-1, -1], [1, -1], [1, 1], [-1, 1]]),
   stern: poly(steps(10, (t) => { const r = Math.round(t * 10) % 2 ? 0.42 : 1, a = t * 2 * Math.PI - Math.PI / 2; return [r * Math.cos(a), r * Math.sin(a)]; })),
+  baum: poly([[0, -1], [0.45, -0.45], [0.22, -0.45], [0.65, 0.1], [0.35, 0.1], [0.85, 0.7], [0.15, 0.7], [0.15, 1], [-0.15, 1], [-0.15, 0.7], [-0.85, 0.7], [-0.35, 0.1], [-0.65, 0.1], [-0.22, -0.45], [-0.45, -0.45]]),
+  // kleine Kugel, dann große: beide starten am Hals
+  schneemann: [...steps(48, (t) => { const a = Math.PI / 2 + t * 2 * Math.PI; return [0.38 * Math.cos(a), -0.62 + 0.38 * Math.sin(a)]; }), ...steps(80, (t) => { const a = -Math.PI / 2 + t * 2 * Math.PI; return [0.62 * Math.cos(a), 0.38 + 0.62 * Math.sin(a)]; })],
+  // alle acht Striche, ohne abzusetzen
+  haus: poly([[-0.65, 1], [-0.65, -0.3], [0, -1], [0.65, -0.3], [-0.65, -0.3], [0.65, 1], [0.65, -0.3], [-0.65, 1], [0.65, 1]]),
+  zimtstern: poly(steps(12, (t) => { const r = Math.round(t * 12) % 2 ? 0.55 : 1, a = t * 2 * Math.PI - Math.PI / 2; return [r * Math.cos(a), r * Math.sin(a)]; })),
   herz: steps(96, (t) => { const a = t * 2 * Math.PI; return [16 * Math.sin(a) ** 3, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; }),
 };
 function even(strokes) {
@@ -92,7 +98,7 @@ function fitBox(pts, free) {
 export function shapeGap(strokes, shape) {
   const raw = even(strokes);
   if (raw.length < 12) return 1;
-  const free = shape === 'herz' || shape === 'stern';
+  const free = shape !== 'kreis' && shape !== 'quadrat';
   const a = fitBox(raw, free), b = fitBox(FORMEN[shape], free);
   const near = (p, q) => q.reduce((m, x) => Math.min(m, Math.hypot(x[0] - p[0], x[1] - p[1])), 9);
   const mean = (p, q) => p.reduce((s, x) => s + near(x, q), 0) / p.length;

@@ -10,9 +10,9 @@ import { BILDER, DREHUNG, falten, passt } from '../js/raum.js';
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 116);
-  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 116);
-  assert.equal(CATEGORIES.filter((c) => c.all).length, 19);
+  assert.equal(CATEGORIES.length, 128);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 128);
+  assert.equal(CATEGORIES.filter((c) => c.all).length, 23);
   for (const c of CATEGORIES) {
     assert.ok(c.stufen ? c.items.length % 4 === 0 : c.all ? c.items.length >= 4 : c.items.length === 4, c.name);
     assert.ok(c.name.length <= 26, c.name);
@@ -529,4 +529,14 @@ test('Selbst gebaute Kategorie: eigene Punkte, nie ausgelost, reist im Spielstan
   const weiter = new Game({ categories: CATEGORIES, saved: JSON.parse(JSON.stringify(game.s)) });
   assert.equal(weiter.s.boards[0][0], eigen.id);
   assert.equal(weiter.view().cats[0].von, 'Toni');
+});
+
+test('Familien-Weihnacht: genau ein Spiel, vier Mitmach-Runden, nie ausgelost', () => {
+  const fam = CATEGORIES.filter((c) => c.thema === 'familie'), ids = fam.map((c) => c.id);
+  assert.equal(fam.length, 12);
+  assert.ok(fam.every((c) => c.fest));
+  for (const part of [fam.slice(0, 6), fam.slice(6)]) assert.equal(part.filter((c) => c.all).length, 2);
+  for (let i = 0; i < 30; i++) assert.ok(!pickCategories(CATEGORIES, [], Math.random).some((id) => ids.includes(id)));
+  assert.deepEqual(pickCategories(CATEGORIES, [], Math.random, ids), ids);
+  for (const x of fam.find((c) => c.id === 'f_rat').items) for (const g of x.t) for (const w of g.split('|')) assert.equal(new Set(groupUp([{ v: w }, { v: g.split('|')[0] }], x.t)).size, 1, `${x.q} ${w}`);
 });
