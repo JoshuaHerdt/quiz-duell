@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { CATEGORIES, FEST_SPIEL, THEMEN } from '../js/questions.js';
+import { CATEGORIES, FEST_SPIEL, HERDT_SPIEL, THEMEN } from '../js/questions.js';
 import { judge, solution, readNumbers } from '../js/judge.js';
 import { Game, TIMES, pickCategories } from '../js/engine.js';
 import { KINDS, FORMEN, REAKTION, TEE, alike, groupUp, km, landGap, rank, shapeGap, toMap, fromMap } from '../js/mitmachen.js';
@@ -10,9 +10,9 @@ import { BILDER, DREHUNG, falten, passt } from '../js/raum.js';
 const find = (id, row) => CATEGORIES.find((c) => c.id === id).items[row];
 
 test('Fragenkatalog ist vollständig und Lösungen werden erkannt', () => {
-  assert.equal(CATEGORIES.length, 129);
-  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 129);
-  assert.equal(CATEGORIES.filter((c) => c.all).length, 22);
+  assert.equal(CATEGORIES.length, 131);
+  for (const key of ['id', 'name']) assert.equal(new Set(CATEGORIES.map((c) => c[key])).size, 131);
+  assert.equal(CATEGORIES.filter((c) => c.all).length, 23);
   for (const c of CATEGORIES) {
     assert.ok(c.stufen ? c.items.length % 4 === 0 : c.all ? c.items.length >= 4 : c.items.length === 4, c.name);
     assert.ok(c.name.length <= 26, c.name);
@@ -539,4 +539,19 @@ test('Familien-Weihnacht: genau ein Spiel, vier Mitmach-Runden, nie ausgelost', 
   for (let i = 0; i < 30; i++) assert.ok(!pickCategories(CATEGORIES, [], Math.random).some((id) => ids.includes(id)));
   assert.deepEqual(pickCategories(CATEGORIES, [], Math.random, FEST_SPIEL), FEST_SPIEL);
   for (const x of spiel[0].items) for (const g of x.t) for (const w of g.split('|')) assert.equal(new Set(groupUp([{ v: w }, { v: g.split('|')[0] }], x.t)).size, 1, `${x.q} ${w}`);
+});
+
+test('Familien Herdt Abend: zwölf spielbare Kategorien, keine davon aus der Familien-Weihnacht', () => {
+  const kat = (id) => CATEGORIES.find((c) => c.id === id), ordner = CATEGORIES.filter((c) => c.dazu === 'herdt');
+  assert.equal(new Set(HERDT_SPIEL).size, 12);
+  assert.equal(ordner.length, 14);
+  assert.ok(HERDT_SPIEL.every((id) => ordner.some((c) => c.id === id)));
+  assert.ok(ordner.every((c) => !c.fest && !FEST_SPIEL.includes(c.id) && c.thema !== 'familie' && c.auch !== 'familie'));
+  for (const part of [HERDT_SPIEL.slice(0, 6), HERDT_SPIEL.slice(6)]) assert.equal(part.filter((id) => kat(id).all).length, 2);
+  assert.deepEqual(pickCategories(CATEGORIES, [], Math.random, HERDT_SPIEL), HERDT_SPIEL);
+  for (const q of kat('gewicht').items) assert.ok(q.kind === 'zahl' && q.t > 0 && q.p.unit);
+  const [biene, donau, prinz, dobos] = kat('kuchen').items;
+  for (const q of [biene, donau, prinz, dobos]) for (const a of q.a) assert.ok(judge(q, a), a);
+  assert.ok(judge(donau, 'Donauwele') && judge(prinz, 'prinzregenten torte'));
+  assert.ok(!judge(dobos, 'Prinzregententorte') && !judge(prinz, 'Dobostorte') && !judge(donau, 'Kirschkuchen') && !judge(biene, 'Mandelkuchen'));
 });

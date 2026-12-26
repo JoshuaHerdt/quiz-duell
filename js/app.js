@@ -1,6 +1,6 @@
-import { CATEGORIES, THEMEN, FEST_SPIEL } from './questions.js';
+import { CATEGORIES, THEMEN, PAKETE } from './questions.js';
 import { Game, ROUND, TIMES, VALUES, gain, pickCategories, worth as baseWorth } from './engine.js';
-import { feld, karteLaden, loesung, mini, werkbank, werkbankFertig } from './felder.js';
+import { feld, karteLaden, loesung, mini, rezeptkarte, werkbank, werkbankFertig } from './felder.js';
 import { KARTEN } from './mitmachen.js';
 import { initBauen, laden, oeffneBauen } from './eigene.js';
 import { nachladen, ladeBestenliste, eintragen, online } from './cloud.js';
@@ -43,7 +43,7 @@ let hushTune = () => {};
 let eigene = [];      // selbst gebaute Kategorien, eigene und die von allen
 const alle = () => [...CATEGORIES, ...eigene];
 const katVon = (id) => CATEGORIES.find((c) => c.id === id) || eigene.find((c) => c.id === id);
-const THEMA_TABS = [['', 'Alle'], ['familie', THEMEN.familie], ['*', 'Ausgewählt'], ['user', '⭐ User erstellt'], ...Object.entries(THEMEN).filter(([t]) => t !== 'familie')];
+const THEMA_TABS = [['', 'Alle'], ...Object.keys(PAKETE).map((t) => [t, THEMEN[t]]), ['*', 'Ausgewählt'], ['user', '⭐ User erstellt'], ...Object.entries(THEMEN).filter(([t]) => !PAKETE[t])];
 
 // Reihenfolge = Reihenfolge im Spiel: 1 bis 6 auf Board 1, 7 bis 12 auf Board 2.
 // Selbst gebaute (u_…) bleiben drin, auch wenn sie noch laden.
@@ -81,12 +81,11 @@ function poolCard(c) {
 }
 for (const c of CATEGORIES) $('poolGrid').append(poolCard(c));
 
-// Die Familien-Weihnacht ist ein fertiges Spiel: ein Knopf nimmt alle zwölf auf einmal.
+// Familien-Weihnacht und Familienabend sind fertige Spiele: ein Knopf nimmt alle zwölf auf einmal.
 // Ein aktives Set wird vorher beendet, damit es nicht überschrieben wird.
-const FEST = FEST_SPIEL;
 const festKnopf = el('button', 'festKnopf');
 festKnopf.type = 'button';
-festKnopf.onclick = () => { aktivSet = null; saveSets(); play('deal'); setPicks([...FEST]); toast('Alle zwölf sind drin. Frohe Weihnachten!'); };
+festKnopf.onclick = () => { aktivSet = null; saveSets(); play('deal'); setPicks([...PAKETE[theme].ids]); toast(`Alle zwölf sind drin. ${PAKETE[theme].gruss}`); };
 $('poolGrid').prepend(festKnopf);
 
 // Selbst gebaute Karten kommen vorne in den Pool, sobald sie geladen sind
@@ -98,6 +97,7 @@ function eigeneKarten() {
 
 function drawPool() {
   const n = picks.length, played = new Set(store.get(localStorage, 'kd-played') || []), find = $('poolFind').value.trim().toLowerCase();
+  const paket = PAKETE[theme];
   let shown = 0;
   for (const c of alle()) {
     const b = poolCards.get(c.id), at = picks.indexOf(c.id);
@@ -106,13 +106,14 @@ function drawPool() {
     b.classList.toggle('zwei', at >= 6);
     b.classList.toggle('alt', played.has(c.id));
     b.lastChild.textContent = at >= 0 ? `Board ${at < 6 ? 1 : 2}` : played.has(c.id) ? 'schon gespielt' : '';
-    b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme && c.auch !== theme) || (find && !`${c.name} ${THEMEN[c.thema] || ''} ${THEMEN[c.auch] || ''} ${c.von || ''}`.toLowerCase().includes(find));
+    b.hidden = (theme === '*' ? at < 0 : theme && c.thema !== theme && c.auch !== theme && c.dazu !== theme) || (find && !`${c.name} ${THEMEN[c.thema] || ''} ${THEMEN[c.auch] || ''} ${c.von || ''}`.toLowerCase().includes(find));
+    b.style.order = paket ? (paket.ids.indexOf(c.id) + 1 || 13) : '';   // im Paket: Reihenfolge wie im Spiel
     if (!b.hidden) shown++;
   }
-  const festDrin = FEST.every((id, i) => picks[i] === id);
-  festKnopf.hidden = theme !== 'familie' || !!find;
+  const festDrin = !!paket && paket.ids.every((id, i) => picks[i] === id);
+  festKnopf.hidden = !paket || !!find;
   festKnopf.disabled = festDrin;
-  festKnopf.textContent = festDrin ? '✓ Alle zwölf sind ausgewählt' : '🎄 Alle zwölf nehmen';
+  festKnopf.textContent = festDrin ? '✓ Alle zwölf sind ausgewählt' : `${paket?.icon} Alle zwölf nehmen`;
   $('poolNone').hidden = shown > 0;
   $('poolNone').replaceChildren(theme === 'user' && !find ? 'Noch keine selbst gebauten Kategorien. ' : 'Hier ist nichts. Probier ein anderes Thema. ');
   if (theme === 'user' && !find) { const b = el('button', 'btn alt small', '✏️ Kategorie bauen'); b.type = 'button'; b.onclick = () => { $('pool').close(); oeffneBauen(); }; $('poolNone').append(b); }
@@ -205,7 +206,7 @@ $('setDel').onclick = () => {
 };
 
 for (const [t, text] of THEMA_TABS) {
-  const b = el('button', t === 'alle' ? 'alle' : t === 'user' ? 'user' : t === 'familie' ? 'familie' : '', text);
+  const b = el('button', t === 'alle' ? 'alle' : t === 'user' ? 'user' : PAKETE[t] ? t : '', text);
   b.type = 'button';
   b.dataset.t = t;
   b.onclick = () => { theme = t; drawPool(); $('poolGrid').scrollTop = 0; };
@@ -633,8 +634,9 @@ function drawCard(old) {
     const ganz = !!c.img && /bilder\/|mc\/mob|^https:/.test(c.img);
     $('cardImg').classList.toggle('photo', !!c.img && !ganz && !c.img.includes('flaggen'));
     $('cardImg').classList.toggle('umriss', ganz);
-    $('rezept').hidden = !c.fx?.rezept;
-    $('rezept').replaceChildren(...(c.fx?.rezept ? [werkbank(c.fx)] : []));
+    card.classList.toggle('backen', !!c.fx?.backen);
+    $('rezept').hidden = !c.fx?.rezept && !c.fx?.backen;
+    $('rezept').replaceChildren(...(c.fx?.rezept ? [werkbank(c.fx)] : c.fx?.backen ? [rezeptkarte(c.fx.backen)] : []));
     $('tune').hidden = !c.fx?.melodie;
     hushTune();
     if (c.fx?.melodie) setTimeout(() => { if (view?.qid === v0 && view.cur) playTune(); }, 700);

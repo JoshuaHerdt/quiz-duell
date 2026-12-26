@@ -264,6 +264,13 @@ export function werkbank({ rezept, legende }) {
   node.append(tisch, key);
   return node;
 }
+// Kuchenrezept als Zettel: Zutaten und ein Satz, wie es geht
+export function rezeptkarte({ zutaten, so }) {
+  const node = el('div', 'rezeptkarte'), liste = el('ul');
+  liste.append(...zutaten.map((x) => el('li', '', x)));
+  node.append(liste, el('p', '', so));
+  return node;
+}
 // In der Auflösung: das fertige Item ins Ergebnisfeld
 export function werkbankFertig(node, datei) {
   const aus = node?.querySelector('.ergebnis');

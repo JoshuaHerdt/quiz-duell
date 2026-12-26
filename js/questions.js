@@ -7,7 +7,7 @@
 //   num   Zahlenantwort (tol = erlaubte Abweichung), show = angezeigte Auflösung
 //   all   Stichwortgruppen: aus jeder Gruppe muss ein Wort vorkommen
 //   big   großer Text (Emojis, Buchstabensalat), img = Bild, full = Bild zur Auflösung
-//   fx    { melodie, bpm } spielt eine Melodie, { rezept, legende } zeigt eine Werkbank
+//   fx    { melodie, bpm } spielt eine Melodie, { rezept, legende } zeigt eine Werkbank, { backen } ein Kuchenrezept
 //   note  Spruch zur Auflösung
 //
 // Mitmach-Kategorien (all: true) sind in js/fragen/mitmachen.js erklärt, gestaffelte (stufen: true) in js/fragen/helena.js.
@@ -25,12 +25,20 @@ import sport from './fragen/sport.js';
 import games from './fragen/games.js';
 import helena from './fragen/helena.js';
 import familie, { FEST_SPIEL } from './fragen/familie.js';
+import herdt, { HERDT_SPIEL, HERDT_TAUSCH } from './fragen/herdt.js';
 import schwer from './fragen/schwer.js';
 
-export { FEST_SPIEL };
+export { FEST_SPIEL, HERDT_SPIEL };
+
+// Fertige Spiele: Im passenden Reiter nimmt ein Knopf alle zwölf auf einmal.
+export const PAKETE = {
+  herdt: { ids: HERDT_SPIEL, icon: '🏡', gruss: 'Viel Spaß beim Familienabend!' },
+  familie: { ids: FEST_SPIEL, icon: '🎄', gruss: 'Frohe Weihnachten!' },
+};
+const HERDT = [...HERDT_SPIEL, ...HERDT_TAUSCH];
 
 export const THEMEN = {
-  familie: '🎄 Familien-Weihnacht', helena: 'Helena´s Vorschläge', alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film und Musik', games: 'Gaming',
+  herdt: '🏡 Familien Herdt Abend', familie: '🎄 Familien-Weihnacht', helena: 'Helena´s Vorschläge', alle: 'Alle spielen mit', bild: 'Bild und Ton', wort: 'Rätsel und Wörter', pop: 'Film und Musik', games: 'Gaming',
   natur: 'Natur und Technik', welt: 'Welt und Geschichte', alltag: 'Essen und Alltag', sport: 'Sport und Tanz',
 };
 
@@ -44,6 +52,6 @@ const THEMA = {
 const hart = (c) => (schwer[c.id] ? { ...c, items: [...c.items.slice(0, 2), ...schwer[c.id]] } : c);
 
 export const CATEGORIES = [
-  ...familie, ...helena, ...runde,
+  ...herdt, ...familie, ...helena, ...runde,
   ...mitmachen.map((c) => (['bauen', 'release'].includes(c.id) ? { ...c, auch: 'games' } : c.id === 'autoland' ? { ...c, auch: 'familie' } : c)), ...basis.map((c) => ({ ...c, thema: THEMA[c.id] })), ...bild, ...wort, ...pop, ...games, ...natur, ...welt, ...alltag, ...sport,
-].map(hart);
+].map(hart).map((c) => (HERDT.includes(c.id) ? { ...c, dazu: 'herdt' } : c));
